@@ -106,7 +106,7 @@ async function session(u, value, mode = "read", c = pool) {
 }
 async function roster(s, c = pool, actor = null) {
   return rows(
-    "SELECT DISTINCT u.id,u.name FROM memberships m JOIN users u ON u.id=m.user_id WHERE offering_has_group($1,m.group_id) AND ($3::integer IS NULL OR EXISTS(SELECT 1 FROM headman_assignments ha WHERE ha.user_id=$3 AND ha.group_id=m.group_id AND ha.starts_on<=($2::timestamptz AT TIME ZONE 'Europe/Moscow')::date AND (ha.ends_on IS NULL OR ha.ends_on>=($2::timestamptz AT TIME ZONE 'Europe/Moscow')::date))) AND u.role IN ('student','headman') AND m.starts_on<=($2::timestamptz AT TIME ZONE 'Europe/Moscow')::date AND (m.ends_on IS NULL OR m.ends_on>=($2::timestamptz AT TIME ZONE 'Europe/Moscow')::date) ORDER BY u.name,u.id",
+    "SELECT u.id,u.name,array_agg(DISTINCT m.group_id ORDER BY m.group_id) group_ids,array_agg(DISTINCT g.name ORDER BY g.name) group_names FROM memberships m JOIN users u ON u.id=m.user_id JOIN groups g ON g.id=m.group_id WHERE offering_has_group($1,m.group_id) AND ($3::integer IS NULL OR EXISTS(SELECT 1 FROM headman_assignments ha WHERE ha.user_id=$3 AND ha.group_id=m.group_id AND ha.starts_on<=($2::timestamptz AT TIME ZONE 'Europe/Moscow')::date AND (ha.ends_on IS NULL OR ha.ends_on>=($2::timestamptz AT TIME ZONE 'Europe/Moscow')::date))) AND u.role IN ('student','headman') AND m.starts_on<=($2::timestamptz AT TIME ZONE 'Europe/Moscow')::date AND (m.ends_on IS NULL OR m.ends_on>=($2::timestamptz AT TIME ZONE 'Europe/Moscow')::date) GROUP BY u.id,u.name ORDER BY u.name,u.id",
     [s.offering_id, s.starts_at, actor?.role==='headman'?actor.id:null],
     c,
   );
@@ -142,7 +142,7 @@ export async function features(req, res, u) {
     return {
       groups: await rows("SELECT * FROM groups ORDER BY name"),
       courses: await rows("SELECT * FROM courses ORDER BY title"),
-      users: await rows("SELECT id,name,email,role FROM users ORDER BY name"),
+      users: await rows("SELECT id,name,email,role FROM users WHERE disabled_at IS NULL ORDER BY name"),
       memberships: await rows("SELECT * FROM memberships"),
       headmen: await rows(
         "SELECT id, user_id, group_id, starts_on::text, ends_on::text FROM headman_assignments ORDER BY starts_on, id",
@@ -161,7 +161,7 @@ export async function features(req, res, u) {
   if (method === "POST" && p === "/api/users") {
     admin(u);
     const b = await json(req);
-    if (!["student", "headman", "teacher", "coordinator"].includes(b.role))
+    if (!["student", "headman", "teacher", "coordinator", "curator"].includes(b.role))
       throw error(400, "Некорректная роль");
     if (!/^\S+@\S+\.\S+$/.test(b.email || ""))
       throw error(400, "Некорректная почта");
@@ -234,8 +234,8 @@ export async function features(req, res, u) {
     return transaction(async (c) => {
       const [group] = await rows("SELECT id FROM groups WHERE id=$1 FOR NO KEY UPDATE", [groupId], c);
       if (!group) throw error(404, "Группа не найдена");
-      const [user] = await rows("SELECT id FROM users WHERE id=$1 AND role='headman'", [userId], c);
-      if (!user) throw error(400, "Нужен пользователь с ролью старосты");
+      const [user] = await rows("SELECT id FROM users WHERE id=$1 AND role IN ('student','headman') AND disabled_at IS NULL", [userId], c);
+      if (!user) throw error(400, "Выберите действующего студента");
       const [membership] = await rows(
         `SELECT 1 FROM memberships
          WHERE user_id=$1 AND group_id=$2
@@ -245,7 +245,7 @@ export async function features(req, res, u) {
       if (!membership) throw error(400, "Назначение должно входить в период членства в группе");
 
       const [previous] = await rows(
-        `SELECT id, starts_on::text AS starts_on
+        `SELECT id, user_id, starts_on::text AS starts_on, ends_on::text AS ends_on
          FROM headman_assignments
          WHERE group_id=$1 AND daterange(starts_on, ends_on, '[]') @> $2::date
          FOR UPDATE`,
@@ -274,6 +274,14 @@ export async function features(req, res, u) {
         "INSERT INTO headman_assignments(user_id,group_id,starts_on,ends_on) VALUES($1,$2,$3,$4) RETURNING *",
         [userId, groupId, start, end], c,
       );
+      await c.query(
+        "INSERT INTO audit_events(actor_id,object_type,object_id,action,detail) VALUES($1,'group',$2,'assign_headman',$3)",
+        [u.id, groupId, JSON.stringify({previous: previous ?? null, assignment: created})],
+      );
+      await c.query(
+        "INSERT INTO notifications(recipient_id,event_key,title,message,target_page,target_id) VALUES($1,$2,'Вас назначили старостой',$3,'profile',$4)",
+        [userId, "headman:" + created.id, "Начало полномочий: " + start, userId],
+      );
       return created;
     });
   }
@@ -288,10 +296,15 @@ export async function features(req, res, u) {
       await c.query("SELECT id FROM groups WHERE id=$1 FOR NO KEY UPDATE", [assignment.group_id]);
       const result = await c.query(
         `DELETE FROM headman_assignments
-         WHERE id=$1 AND starts_on > (clock_timestamp() AT TIME ZONE 'Europe/Moscow')::date`,
+         WHERE id=$1 AND starts_on > (clock_timestamp() AT TIME ZONE 'Europe/Moscow')::date
+         RETURNING *`,
         [assignmentId],
       );
       if (!result.rowCount) throw error(409, "Отменить можно только будущее назначение");
+      await c.query(
+        "INSERT INTO audit_events(actor_id,object_type,object_id,action,detail) VALUES($1,'group',$2,'cancel_headman',$3)",
+        [u.id, assignment.group_id, JSON.stringify(result.rows[0])],
+      );
       return { ok: true };
     });
   }
@@ -349,7 +362,7 @@ export async function features(req, res, u) {
     const b = await json(req);
     if (
       !(
-        await rows("SELECT 1 FROM users WHERE id=$1 AND role='teacher'", [
+        await rows("SELECT 1 FROM users WHERE id=$1 AND role='teacher' AND disabled_at IS NULL", [
           id(b.teacher_id),
         ])
       ).length
@@ -361,6 +374,21 @@ export async function features(req, res, u) {
         [id(b.course_id), b.teacher_id, id(b.group_id), text(b.semester, 100)],
       )
     )[0];
+  }
+  if (method === "POST" && (m = match(/^\/api\/offerings\/(\d+)\/teacher$/))) {
+    admin(u);
+    const b = await json(req), teacherId = id(b.teacher_id), offeringId = id(m[1]);
+    return transaction(async c => {
+      const teacher = (await rows("SELECT id FROM users WHERE id=$1 AND role='teacher' AND disabled_at IS NULL FOR UPDATE", [teacherId], c))[0];
+      if (!teacher) throw error(400, "Выберите действующего преподавателя");
+      const previous = (await rows('SELECT * FROM offerings WHERE id=$1 FOR UPDATE', [offeringId], c))[0];
+      if (!previous) throw error(404, "Преподавание не найдено");
+      if (previous.teacher_id === teacherId) return previous;
+      const changed = (await rows('UPDATE offerings SET teacher_id=$2 WHERE id=$1 RETURNING *', [offeringId, teacherId], c))[0];
+      await c.query("INSERT INTO audit_events(actor_id,object_type,object_id,action,detail) VALUES($1,'offering',$2,'assign_teacher',$3)", [u.id, offeringId, JSON.stringify({previous_teacher_id:previous.teacher_id, teacher_id:teacherId})]);
+      await c.query("INSERT INTO notifications(recipient_id,event_key,title,message,target_page,target_id) SELECT $1,$2,'Вам назначен предмет',c.title,'profile',$3::integer FROM courses c WHERE c.id=$4", [teacherId, `teacher-assignment:${offeringId}:${Date.now()}`, offeringId, previous.course_id]);
+      return changed;
+    });
   }
   if (method === "POST" && p === "/api/sessions") {
     const b = await json(req);
@@ -547,9 +575,15 @@ export async function features(req, res, u) {
     return transaction(async c=>{
       const eligible=await rows("SELECT DISTINCT user_id FROM memberships m JOIN users u ON u.id=m.user_id WHERE user_id=ANY($1::int[]) AND offering_has_group($2,group_id) AND u.role IN ('student','headman')",[students,o.id],c);
       if(eligible.length!==students.length)throw error(400,"Студент не обучался в группе");
+      const assessmentId=b.assessment_id?id(b.assessment_id):null;
+      if(assessmentId){
+        const a=(await c.query('SELECT id FROM assessments WHERE id=$1 AND offering_id=$2 FOR UPDATE',[assessmentId,o.id])).rows[0];
+        if(!a)throw error(400,'Работа относится к другому предмету');
+        if((await c.query("SELECT 1 FROM assessment_results WHERE assessment_id=$1 AND student_id=ANY($2::int[]) AND decision='accepted'",[assessmentId,students])).rowCount)throw error(409,'У выбранного студента эта работа уже принята');
+      }
       const created=[];
       for(const student of students){
-        const d=(await rows("INSERT INTO debts(student_id,offering_id,reason,source,created_by) VALUES($1,$2,$3,$4,$5) RETURNING *",[student,o.id,reason,source,u.id],c))[0];
+        const d=(await rows("INSERT INTO debts(student_id,offering_id,reason,source,created_by,assessment_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING *",[student,o.id,reason,source,u.id,assessmentId],c))[0];
         await c.query("INSERT INTO debt_events(debt_id,actor_id,event,note) VALUES($1,$2,'created',$3)",[d.id,u.id,source]);
         await c.query("INSERT INTO notifications(recipient_id,event_key,title,message,target_page,target_id) VALUES($1,$2,'Новая задолженность',$3,'debts',$4) ON CONFLICT DO NOTHING",[student,'debt:'+d.id,reason,d.id]);
         created.push(d);

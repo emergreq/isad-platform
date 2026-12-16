@@ -248,7 +248,7 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
   await t.test('coordinator confirms replacements and cancels future headman assignments', async () => {
    const {id: groupId} = (await db.query("INSERT INTO groups(name) VALUES('Replacement test') RETURNING id")).rows[0];
    const users = await db.query(
-    "INSERT INTO users(name,email,role,password_hash) VALUES ('Previous','previous@test.local','headman',$1),('Next','next@test.local','headman',$1) RETURNING id",
+    "INSERT INTO users(name,email,role,password_hash) VALUES ('Previous','previous@test.local','student',$1),('Next','next@test.local','student',$1) RETURNING id",
     [hash],
    );
    const [previousId, nextId] = users.rows.map(row => row.id);
@@ -262,6 +262,15 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    const first = await assign(previousId, '2020-01-01');
    assert.equal(first.status,200);
    const id = first.data.id;
+   for (const actor of ['previous','next']) {
+    const login = await fetch(base+'login', {
+     method:'POST',
+     headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({email:actor+'@test.local',password:'integration-pass'}),
+    });
+    assert.equal(login.status,200);
+    cookies[actor] = login.headers.get('set-cookie').split(';')[0];
+   }
    const cancel = (role, assignmentId) => request(role,'headmen/'+assignmentId,'DELETE');
    assert.equal((await cancel('coordinator', id)).status,409);
    assert.equal((await assign(nextId, '2099-10-01')).status,409);
@@ -277,6 +286,8 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
 
    const replacement = await assign(nextId, '2099-10-01', { ...confirmed, ends_on:'2099-10-31' });
    assert.equal(replacement.status,200);
+   assert.equal((await request('previous','me')).data.role,'headman');
+   assert.equal((await request('next','me')).data.role,'student');
    assert.equal((await db.query('SELECT ends_on::text FROM headman_assignments WHERE id=$1',[id])).rows[0].ends_on,'2099-09-30');
    assert.equal((await assign(previousId, '2099-10-01', {replace_assignment_id:replacement.data.id})).status,409);
    assert.equal((await assign(previousId, '2099-09-01', confirmed)).status,409);
@@ -440,6 +451,61 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    const protectedFile=(await db.query('SELECT cw.requirements_file_id,f.material_id FROM coursework cw JOIN stored_files f ON f.id=cw.requirements_file_id LIMIT 1')).rows[0];
    assert.equal((await request('teacher',`library/${protectedFile.material_id}/files/${protectedFile.requirements_file_id}`,'DELETE',{})).status,409);
    assert.ok((await db.query('SELECT 1 FROM material_history WHERE material_id=$1',[mid])).rowCount);assert.equal((await db.query("SELECT count(*)::int n FROM audit_events WHERE object_type='material' AND object_id=$1",[mid])).rows[0].n,2);
+  });
+  await t.test('dated timetable journals are scoped, concurrent-safe and cancellation is persistent',async()=>{
+   const config={anchor_monday:'2026-12-07',anchor_week:'upper'};
+   assert.equal((await request('teacher','schedule/calendar','PUT',config)).status,403);
+   assert.equal((await request('coordinator','schedule/calendar','PUT',{...config,anchor_monday:'2026-12-08'})).status,400);
+   assert.equal((await request('coordinator','schedule/calendar','PUT',config)).status,200);
+   const entry={group:'A',subgroup:1,week:'upper',day:'Четверг',title:'Базы данных (Практические)',time:'09:00 — 10:30',room:'101'};
+   await db.query("INSERT INTO schedule_imports(checksum,entries,source_url,created_by,published_at) VALUES('journal-calendar-test',$1,'https://example.org',4,now()+interval '1 second')",[JSON.stringify([entry,{...entry,group:'B'},{...entry,subgroup:2}])]);
+   const before=(await db.query('SELECT count(*)::int n FROM sessions WHERE offering_id=1')).rows[0].n;
+   assert.equal((await request('student','offerings/1/journal-calendar?month=2026-12')).status,403);
+   assert.equal((await request('teacher2','offerings/1/journal-calendar?month=2026-12')).status,404);
+   const calendar=await request('teacher','offerings/1/journal-calendar?month=2026-12');assert.equal(calendar.status,200);
+   const slots=calendar.data.classes.filter(s=>s.scheduled);assert.equal(slots.length,2);assert.deepEqual(slots[0].group_names,['A','B']);
+   assert.equal((await db.query('SELECT count(*)::int n FROM sessions WHERE offering_id=1')).rows[0].n,before);
+   const body={month:'2026-12',slot_key:slots[0].slot_key};
+   assert.equal((await request('teacher','offerings/1/journal-calendar/open','POST',{...body,slot_key:'forged'})).status,409);
+   const opened=await Promise.all([request('teacher','offerings/1/journal-calendar/open','POST',body),request('teacher','offerings/1/journal-calendar/open','POST',body)]);
+   assert.ok(opened.every(r=>r.status===200));assert.equal(opened[0].data.id,opened[1].data.id);const sid=opened[0].data.id;
+   assert.equal((await db.query('SELECT count(*)::int n FROM sessions WHERE offering_id=1')).rows[0].n,before+1);
+   const roster=await request('teacher',`sessions/${sid}/roster`);const studentId=roster.data.students[0].id;
+   assert.ok(roster.data.students.every(s=>Array.isArray(s.group_names)));
+   assert.equal((await request('teacher',`sessions/${sid}/attendance`,'PUT',{student_id:studentId,status:'present'})).status,200);
+   assert.equal((await request('teacher',`sessions/${sid}/cancel`,'POST',{reason:'Занятие отменено',request_key:'journal-cancel-test'})).status,200);
+   const reopened=await request('teacher','offerings/1/journal-calendar/open','POST',body);assert.equal(reopened.data.id,sid);assert.equal(reopened.data.cancelled,true);
+   const after=(await request('teacher','offerings/1/journal-calendar?month=2026-12')).data.classes;
+   assert.equal(after.filter(s=>s.schedule_slot_key===body.slot_key).length,1);assert.equal(after.find(s=>s.id===sid).cancelled,true);
+   assert.equal((await db.query('SELECT status FROM attendance WHERE session_id=$1 AND student_id=$2',[sid,studentId])).rows[0].status,'present');
+   assert.equal((await request('teacher',`sessions/${sid}/attendance`,'PUT',{student_id:studentId,status:'absent',reason:'No'})).status,409);
+   const manual=await request('teacher','sessions','POST',{offering_id:1,title:'Дополнительное занятие',starts_at:slots[1].starts_at});assert.equal(manual.status,200);
+   const same=(await request('teacher','offerings/1/journal-calendar/open','POST',{month:'2026-12',slot_key:slots[1].slot_key})).data;assert.equal(same.id,manual.data.id);
+  });
+  await t.test('separate teaching groups preserve isolation and cannot silently merge or duplicate',async()=>{
+   await db.query("INSERT INTO groups(name) VALUES('SeparateC'),('SeparateD'),('SeparateE'),('SeparateF')");
+   assert.equal((await request('student','offerings/1/groups','POST',{group:'SeparateC'})).status,404);
+   assert.equal((await request('teacher2','offerings/1/groups','POST',{group:'SeparateC'})).status,404);
+   assert.equal((await request('teacher','offerings/1/groups','POST',{group:'Unknown'})).status,400);
+   const added=await request('teacher','offerings/1/groups','POST',{group:'SeparateC'});assert.equal(added.status,200);
+   const separate=added.data;assert.notEqual(separate.id,1);assert.deepEqual(separate.group_names,['SeparateC']);
+   assert.equal((await db.query('SELECT count(*)::int n FROM materials WHERE offering_id=$1',[separate.id])).rows[0].n,0);
+   const groupC=(await db.query("SELECT id FROM groups WHERE name='SeparateC'")).rows[0].id;
+   const user=(await db.query("INSERT INTO users(name,email,role,password_hash) VALUES('New group student','group-c@test.local','student',$1) RETURNING id",[hash])).rows[0];
+   await db.query("INSERT INTO memberships(user_id,group_id,starts_on) VALUES($1,$2,'2020-01-01')",[user.id,groupC]);
+   const login=await fetch(base+'login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'group-c@test.local',password:'integration-pass'})});
+   assert.equal(login.status,200);cookies.groupC=login.headers.get('set-cookie').split(';')[0];
+   const available=(await request('groupC','offerings')).data;assert.ok(available.some(o=>o.id===separate.id));assert.ok(!available.some(o=>o.id===1));
+   assert.ok(!(await request('groupC','library')).data.some(m=>m.offering_id===1));
+   assert.equal((await request('teacher','offerings/1/groups','POST',{group:'SeparateC'})).status,409);
+   const before=(await request('teacher','offerings/1/groups')).data.selected;
+   assert.equal((await request('teacher','offerings/1/groups','PUT',{groups:[...before,'SeparateC']})).status,409);
+   assert.deepEqual((await request('teacher','offerings/1/groups')).data.selected,before);
+   const concurrent=await Promise.all([request('teacher','offerings/1/groups','POST',{group:'SeparateD'}),request('teacher','offerings/1/groups','POST',{group:'SeparateD'})]);
+   assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+   assert.equal((await request('coordinator','offerings/1/groups','POST',{group:'SeparateE'})).status,200);
+   assert.equal((await request('teacher',`offerings/${separate.id}/groups`,'PUT',{groups:['SeparateC','SeparateF']})).status,200);
+   assert.deepEqual((await request('teacher',`offerings/${separate.id}/groups`)).data.selected,['SeparateC','SeparateF']);
   });
   await t.test('portal deadlines still work when assistant service is stopped',async()=>{
    children[0].kill('SIGTERM');await new Promise(r=>children[0].once('exit',r));

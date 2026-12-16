@@ -1,0 +1,51 @@
+import WeekNavigation from './WeekNavigation.jsx';
+import {weekRange,inStudyWeek} from './study-week.js';
+import SubjectFilter from './SubjectFilter.jsx';
+import {matchesSubject,matchesStudySearch,subjectKey} from './subject-filter.js';
+import {useDeepFocus} from './navigation.js';
+import React,{useEffect,useState,useRef} from 'react';
+import FormDialog from './FormDialog.jsx';
+const kinds={homework:'Задание',coursework:'Курсовая',exam:'Экзамен',test:'Контрольная'};
+const workTabs=[['homework','Задания'],['coursework','Курсовые'],['test','Контрольные'],['exam','Экзамены']];
+const states={submitted:'На проверке',accepted:'Принято',revision:'На доработку',rejected:'Не сдано'};
+const when=v=>new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+export default function AssessmentBook({api,offerings=[],staff,onChanged,newHomework,courseworkHeader,courseworks=[],allOfferings=[],subjectFilter='',onSubjectChange,studyWeek,onWeekChange}){
+ const [items,setItems]=useState([]),[error,setError]=useState(''),[editor,setEditor]=useState(null),[busy,setBusy]=useState(false),[rows,setRows]=useState([]),[group,setGroup]=useState(''),[query,setQuery]=useState('');
+ const [activeType,setActiveType]=useState('homework');
+ const focus=location.hash.split('/')[1]?.split('?')[0]||'';
+ const handledFocus=useRef('');
+ useEffect(()=>{const target=items.find(a=>'assessment-'+a.id===focus);if(target&&handledFocus.current!==focus){handledFocus.current=focus;setActiveType(target.kind);onWeekChange(weekRange(new Date(new Date(target.due_at).getTime()+3*3600000).toISOString().slice(0,10)).from);onSubjectChange(subjectKey(target,allOfferings));setQuery('');}},[focus,items,allOfferings]);
+ const scopedOfferings=offerings.filter(o=>matchesSubject({offering_id:o.id,course:o.course||o.title},subjectFilter,allOfferings));
+ useDeepFocus(items,subjectFilter+query+activeType+studyWeek);
+ const load=()=>api('assessments').then(setItems).catch(e=>setError(e.message));
+ useEffect(()=>{load();},[api]);
+ async function open(a){setError('');setGroup('');setRows([]);setEditor({mode:staff?'review':'submit',a});if(staff){setBusy(true);try{setRows((await api(`assessments/${a.id}/roster`)).map(r=>({...r,student_id:r.id,changed:false})));}catch(e){setError(e.message);}finally{setBusy(false);}}}
+ const patch=(id,values)=>setRows(rs=>rs.map(r=>r.student_id===id?{...r,...values,changed:true}:r));
+ async function save(e){e.preventDefault();setBusy(true);setError('');try{
+  const f=new FormData(e.currentTarget),a=editor.a;
+  if(editor.mode==='submit')await api(`assessments/${a.id}/submit`,{method:'POST',body:JSON.stringify({answer:f.get('answer'),url:f.get('url')})});
+  else if(editor.mode==='create')await api('assessments',{method:'POST',body:JSON.stringify({offering_id:f.get('offering_id'),kind:f.get('kind'),title:f.get('title'),description:f.get('description'),due_at:f.get('due_at')+':00+03:00',max_points:f.get('max_points')})});
+  else if(editor.mode==='maximum')await api(`assessments/${a.id}`,{method:'PATCH',body:JSON.stringify({max_points:f.get('max_points')})});
+  else {const changed=rows.filter(r=>r.changed);if(!changed.length)throw Error('Выберите решение для студента');await api(`assessments/${a.id}/results`,{method:'POST',body:JSON.stringify({rows:changed.map(r=>({student_id:r.student_id,decision:r.decision,points:r.points,grade:r.grade,feedback:r.feedback,version:r.version||0}))})});}
+  setEditor(null);await load();await onChanged?.();
+ }catch(e){setError(e.message);}finally{setBusy(false);}}
+ return <section className="assessment-book">
+ <div className="teaching-tabs assessment-tabs" role="tablist" aria-label="Тип работы">{workTabs.map(([kind,label],index)=><button type="button" role="tab" key={kind} id={'work-tab-'+kind} aria-controls="work-results" aria-selected={activeType===kind} tabIndex={activeType===kind?0:-1} onClick={()=>setActiveType(kind)} onKeyDown={e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?workTabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+workTabs.length)%workTabs.length;setActiveType(workTabs[next][0]);document.getElementById('work-tab-'+workTabs[next][0])?.focus();}}}>{label}</button>)}</div>
+ {!['coursework','exam'].includes(activeType)&&<WeekNavigation value={studyWeek} onChange={onWeekChange}/>}
+ <SubjectFilter offerings={allOfferings} items={items} value={subjectFilter} onChange={onSubjectChange} query={query} onQuery={setQuery}/>
+ {!editor&&error&&<p className="error" role="alert">{error}</p>}
+ <div id="work-results" role="tabpanel" aria-labelledby={'work-tab-'+activeType} className="assessment-sections">{workTabs.filter(([kind])=>kind===activeType).map(([kind,title])=>{
+ const works=items.filter(a=>a.kind===kind&&(['coursework','exam'].includes(kind)||inStudyWeek(a.due_at,studyWeek))&&matchesSubject(a,subjectFilter,allOfferings)&&matchesStudySearch(a,query));
+ return <section className="assessment-category" key={kind} aria-label={title}>
+ {kind==='coursework'?React.cloneElement(courseworkHeader,{offerings:scopedOfferings}):<div className="section-head"><h2>{title}</h2>{kind==='homework'?newHomework:staff&&<button className="primary" onClick={()=>{setError('');setEditor({mode:'create',kind});}}>+ {kinds[kind]}</button>}</div>}
+ <div className="cards assessment-list">{works.map(a=><article key={a.id} id={'assessment-'+a.id}><div className="meta">{kinds[a.kind]} · {a.course} · {when(a.due_at)}</div><h3>{a.title}</h3>{a.description&&<p>{a.description}</p>}{staff?<p className="meta">На проверке: {a.totals?.review||0} · Принято: {a.totals?.accepted||0}</p>:<p><b>{states[a.result?.decision]||'Не отправлено'}</b>{a.result?.points!=null&&` · ${a.result.points} / ${a.max_points} баллов`}{a.result?.grade&&` · Оценка: ${a.result.grade}`}{a.result?.feedback&&<small className="assessment-feedback">{a.result.feedback}</small>}</p>}<div className="toolbar">{a.kind==='coursework'&&courseworks.find(c=>c.id===a.event_id)?.requirements_url&&<a href={courseworks.find(c=>c.id===a.event_id).requirements_url} target="_blank" rel="noreferrer">Требования ↗</a>}<button className="primary" disabled={!staff&&a.result?.decision==='accepted'} onClick={()=>open(a)}>{staff?'Журнал результатов':a.result?.decision==='accepted'?'Принято':a.result?'Моя работа':'Сдать'}</button>{staff&&<button className="link" onClick={()=>{setError('');setEditor({mode:'maximum',a});}}>Максимум: {a.max_points}</button>}</div></article>)}</div>{!works.length&&<p className="empty">{subjectFilter||query?'Работ по выбранным условиям нет':['coursework','exam'].includes(kind)?'Пока нет работ':'На этой неделе работ нет'}</p>}
+ </section>;
+ })}</div>
+ {editor&&<FormDialog onClose={()=>setEditor(null)} busy={busy} label={editor.a?.title||kinds[editor.kind]||'Новая работа'}><form className="form-panel" onSubmit={save}><h3>{editor.mode==='create'?kinds[editor.kind]:editor.a.title}</h3>
+ {editor.mode==='create'?<><div className="form-grid"><label>Предмет<select name="offering_id" required defaultValue={scopedOfferings.length===1?scopedOfferings[0].id:''}><option value="" disabled>Выберите предмет</option>{scopedOfferings.map(o=><option key={o.id} value={o.id}>{o.course||o.title}</option>)}</select></label><input name="kind" type="hidden" value={editor.kind}/><label>Название<input name="title" maxLength={220} required/></label><label>Дата и время (МСК)<input name="due_at" type="datetime-local" required/></label><label>Максимум баллов<input name="max_points" type="number" min="0.01" max="999999" step="0.01" defaultValue="100" required/></label></div><label>Условия<textarea name="description" maxLength={6000}/></label></>
+ :editor.mode==='maximum'?<label>Максимум баллов<input name="max_points" type="number" min="0.01" max="999999" step="0.01" defaultValue={editor.a.max_points} required/></label>
+ :editor.mode==='submit'?<><label>Ответ<textarea name="answer" maxLength={12000} defaultValue={editor.a.result?.answer||''}/></label><label>Ссылка на работу<input name="url" type="url" placeholder="https://…" defaultValue={editor.a.result?.url||''}/></label>{editor.a.result?.feedback&&<p>{editor.a.result.feedback}</p>}</>
+ :<><div className="filters"><label>Группа<select value={group} onChange={e=>setGroup(e.target.value)}><option value="">Все группы</option>{[...new Set(rows.map(r=>r.group_name))].filter(Boolean).map(g=><option key={g}>{g}</option>)}</select></label><span className="meta">Принято {rows.filter(r=>r.decision==='accepted').length} из {rows.length}</span></div><div className="assessment-roster">{rows.filter(r=>!group||r.group_name===group).map(r=><div className="assessment-student" key={r.student_id}><b>{r.name}</b><small>{r.group_name} · {r.submitted_at?'Отправлено '+when(r.submitted_at):r.reviewed_at?'Результат внесён преподавателем':'Не отправлено'}</small>{r.answer&&<details><summary>Ответ</summary><p>{r.answer}</p></details>}{r.url&&<a href={r.url} target="_blank" rel="noreferrer">Открыть работу ↗</a>}<div className="form-grid"><label>Решение<select value={r.decision==='submitted'||!r.decision?'':r.decision} onChange={e=>patch(r.student_id,{decision:e.target.value})}><option value="" disabled>Выберите</option><option value="accepted">Принято</option><option value="revision">На доработку</option><option value="rejected">Не сдано</option></select></label><label>Баллы / {editor.a.max_points}<input type="number" min="0" max={editor.a.max_points} step="0.01" value={r.points??''} onChange={e=>patch(r.student_id,{points:e.target.value})}/></label><label>Оценка<select value={r.grade??''} onChange={e=>patch(r.student_id,{grade:e.target.value,...(e.target.value==='2'?{decision:'rejected'}:{})})}><option value="">—</option>{[2,3,4,5].map(g=><option key={g}>{g}</option>)}</select></label></div><label>Комментарий<input value={r.feedback||''} maxLength={4000} onChange={e=>patch(r.student_id,{feedback:e.target.value})}/></label></div>)}</div>{!rows.length&&!busy&&<p>Студентов в группе пока нет</p>}</>}
+ {error&&<p className="error" role="alert">{error}</p>}<button className="primary" disabled={busy}>{busy?'Сохраняем…':editor.mode==='submit'?'Отправить':editor.mode==='review'?'Сохранить результаты':'Сохранить'}</button></form></FormDialog>}
+ </section>;
+}

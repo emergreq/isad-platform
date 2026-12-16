@@ -1,3 +1,5 @@
+import {tasksForSession} from '../client/src/session-tasks.js';
+import {weekRange} from '../client/src/study-week.js';
 import {pool,transaction} from './db.js';
 import {libraryRoutes} from './library.js';
 import {setProfileSubgroup} from './profile-group.js';
@@ -7,6 +9,7 @@ import {jointGroups} from './joint-groups.js';
 import {courseworkRoute} from './coursework.js';
 import {notificationsWithLinks} from './notification-links.js';
 import {projectInterestRoute} from './project-interests.js';
+import {scheduleCalendarConfig} from './journal-calendar.js';
 import {fail,number,text,day,instant,webUrl,json,readAccess,offering,notify} from './mvp-utils.js';
 const rows=async(sql,args=[],c=pool)=>(await c.query(sql,args)).rows;
 const staff=u=>{if(!['teacher','coordinator'].includes(u.role))throw fail(403,'Доступно преподавателю');};
@@ -16,7 +19,12 @@ const int=v=>Number.isSafeInteger(Number(v))&&v!==null&&v!==''?Number(v):null;
 export async function calendar(u,from,to){
  // Календарь собирает база: представление calendar_items + функция calendar_for (db/016).
  // Права доступа, черновики и личные отметки «выполнено» тоже считаются там.
- return (await rows('SELECT item FROM calendar_for($1,$2::date,$3::date) AS item',[u.id,from,to])).map(r=>r.item);
+ const items=(await rows('SELECT item FROM calendar_for($1,$2::date,$3::date) AS item',[u.id,from,to])).map(r=>r.item);
+ if(!items.length)return items;
+ const links=await rows('SELECT id,kind,event_id,homework_id FROM assessments WHERE event_id=ANY($1::int[]) OR homework_id=ANY($2::int[])',[items.filter(x=>x.source_type==='event').map(x=>x.source_id),items.filter(x=>x.source_type==='homework').map(x=>x.source_id)]);
+ const sessions=items.filter(x=>x.source_type==='session');
+ const tasks=sessions.length?await rows(`SELECT a.id,a.offering_id,a.title,a.kind,a.due_at,h.session_id FROM assessments a LEFT JOIN homework h ON h.id=a.homework_id WHERE a.offering_id=ANY($1::int[]) AND (a.event_id IS NULL OR EXISTS(SELECT 1 FROM calendar_events e WHERE e.id=a.event_id AND e.status='published'))`,[[...new Set(sessions.map(x=>x.offering_id))]]):[];
+ return items.map(item=>{const x=item.source_type==='session'?{...item,tasks:tasksForSession({...item,id:item.source_id},tasks)}:item;const a=links.find(a=>x.source_type==='event'?a.event_id===x.source_id:x.source_type==='homework'&&a.homework_id===x.source_id);return a?{...x,assessment_kind:a.kind,assessment_id:a.id}:x;});
 }
 export async function mvp(req,res,u){
  const fileResult=await libraryRoutes(req,res,u);if(fileResult!==undefined)return fileResult;
@@ -38,8 +46,8 @@ export async function mvp(req,res,u){
  if(method==='POST'&&p==='/api/profile/subgroup')return setProfileSubgroup(req,u);
  if(method==='GET'&&p==='/api/schedule'){
   const latest=(await rows('SELECT id,entries,source_url,published_at FROM schedule_imports WHERE published_at IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 1'))[0];
-  const personal=['student','headman'].includes(u.role);
-  const groups=personal?await rows("SELECT g.id,g.name FROM groups g JOIN memberships m ON m.group_id=g.id WHERE m.user_id=$1 AND m.starts_on<=(now() AT TIME ZONE 'Europe/Moscow')::date AND (m.ends_on IS NULL OR m.ends_on>=(now() AT TIME ZONE 'Europe/Moscow')::date) ORDER BY m.starts_on DESC,g.id",[u.id]):[];
+  const personal=['student','headman','curator'].includes(u.role);
+  const groups=u.role==='curator'?await rows('SELECT g.id,g.name FROM groups g JOIN group_curators gc ON gc.group_id=g.id WHERE gc.curator_id=$1 ORDER BY g.name',[u.id]):personal?await rows("SELECT g.id,g.name FROM groups g JOIN memberships m ON m.group_id=g.id WHERE m.user_id=$1 AND m.starts_on<=(now() AT TIME ZONE 'Europe/Moscow')::date AND (m.ends_on IS NULL OR m.ends_on>=(now() AT TIME ZONE 'Europe/Moscow')::date) ORDER BY m.starts_on DESC,g.id",[u.id]):[];
   const profile=(await rows('SELECT subgroup FROM user_profiles WHERE user_id=$1',[u.id]))[0];
   const owned=personal?[]:await rows("SELECT o.id,c.title course,g.name group_name,offering_group_names(o.id) group_names FROM offerings o JOIN courses c ON c.id=o.course_id JOIN groups g ON offering_has_group(o.id,g.id) WHERE $2='coordinator' OR o.teacher_id=$1",[u.id,u.role]);
   const joints=await rows('SELECT o.id,c.title course,g.name primary_group,offering_group_names(o.id) group_names FROM offerings o JOIN courses c ON c.id=o.course_id JOIN groups g ON g.id=o.group_id WHERE cardinality(offering_group_names(o.id))>1 ORDER BY o.id');
@@ -57,24 +65,27 @@ export async function mvp(req,res,u){
    return {...entry,editable_offering_id:editable?.id||null,reschedule:moved?{session_id:moved.id,original_starts_at:moved.original_starts_at,starts_at:moved.starts_at,reason:moved.reschedule_reason}:null};
   });
   const file=(await rows("SELECT id,original_name FROM stored_files WHERE purpose='schedule' ORDER BY created_at DESC LIMIT 1"))[0];
-  return {...latest,entries:enriched,announcements,week_from:weekFrom,week_to:weekTo,personal,groups,subgroup:profile?.subgroup||1,source_file:file?{url:'/api/files/'+file.id,name:file.original_name}:null};
+  return {...latest,entries:enriched,announcements,week_from:weekFrom,week_to:weekTo,calendar:await scheduleCalendarConfig(),personal,groups,subgroup:profile?.subgroup||1,source_file:file?{url:'/api/files/'+file.id,name:file.original_name}:null};
  }
  if(method==='GET'&&p==='/api/meeting-links')return rows(`SELECT ml.*,c.title course,g.name group_name,offering_group_names(o.id) group_names FROM meeting_links ml JOIN offerings o ON o.id=ml.offering_id JOIN courses c ON c.id=o.course_id JOIN groups g ON offering_has_group(o.id,g.id) WHERE ${readAccess} ORDER BY c.title,ml.weekday`,[u.id,u.role]);
  if(method==='POST'&&p==='/api/meeting-links'){const b=await json(req),o=await offering(u,b.offering_id,true),weekday=Number(b.weekday);if(!Number.isInteger(weekday)||weekday<0||weekday>7)throw fail(400,'Выберите день');await pool.query('INSERT INTO meeting_links(offering_id,weekday,url,provider) VALUES($1,$2,$3,$4) ON CONFLICT(offering_id,weekday) DO UPDATE SET url=EXCLUDED.url,provider=EXCLUDED.provider',[o.id,weekday,webUrl(b.url,false),String(b.provider||'').slice(0,100)]);return {ok:true};}
  if(method==='GET'&&p==='/api/calendar'){
+  const kind=url.searchParams.get('kind');if(kind){if(!['coursework','exam'].includes(kind))throw fail(400,'Некорректный тип');const all=await calendar(u,'1900-01-01','9999-12-31');return all.filter(x=>(x.assessment_kind||x.kind)===kind);}
   const from=day(url.searchParams.get('from')||today()),to=day(url.searchParams.get('to')||new Date(Date.now()+90*86400000).toISOString().slice(0,10));
   if(to<from||Date.parse(to)-Date.parse(from)>366*86400000)throw fail(400,'Выберите период до года');return calendar(u,from,to);
  }
  if(method==='GET'&&p==='/api/study-overview'){
-  const items=await calendar(u,new Date(Date.now()-30*86400000).toISOString().slice(0,10),new Date(Date.now()+90*86400000).toISOString().slice(0,10));
+  const current=weekRange(),from=day(url.searchParams.get('from')||current.from),to=day(url.searchParams.get('to')||current.to);
+  if(to<from||Date.parse(to)-Date.parse(from)>366*86400000)throw fail(400,'Выберите период до года');
+  const items=await calendar(u,from,to);
   const deadlines=items.filter(x=>['deadline','homework','test','coursework','retake','debt_day'].includes(x.kind)&&x.status==='published'&&!x.done).map(x=>({...x,priority:x.date<today()?'Срок прошёл':x.date===today()?'Сегодня':'По ближайшему сроку'}));
-  return {as_of:new Date().toISOString(),timezone:'Europe/Moscow',deadlines,model_configured:!!process.env.MODEL_API_KEY};
+  return {as_of:new Date().toISOString(),timezone:'Europe/Moscow',from,to,deadlines,model_configured:!!process.env.MODEL_API_KEY};
  }
  if(method==='POST'&&p==='/api/calendar-events'){
-  const b=await json(req),o=await offering(u,b.offering_id,true);if(!['test','deadline','coursework','announcement','consultation'].includes(b.kind))throw fail(400,'Некорректный тип события');
+  const b=await json(req),o=await offering(u,b.offering_id,true);if(!['exam','test','deadline','coursework','announcement','consultation'].includes(b.kind))throw fail(400,'Некорректный тип события');
   const eventDate=day(b.event_date);const start=b.starts_at?instant(b.starts_at):null;
   if(start&&new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow'}).format(new Date(start))!==eventDate)throw fail(400,'Время и дата события должны совпадать по Москве');
-  return transaction(async c=>{const e=(await rows('INSERT INTO calendar_events(offering_id,kind,title,description,topics,event_date,starts_at,url,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',[o.id,b.kind,text(b.title,250),String(b.description||'').slice(0,6000),String(b.topics||'').slice(0,4000),eventDate,start,webUrl(b.url),u.id],c))[0];await notify(c,o.id,'calendar:'+e.id,'Новое событие: '+e.title,e.description,'calendar',e.id);return e;});
+  return transaction(async c=>{const e=(await rows('INSERT INTO calendar_events(offering_id,kind,title,description,topics,event_date,starts_at,url,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',[o.id,b.kind==='exam'?'test':b.kind,text(b.title,250),String(b.description||'').slice(0,6000),String(b.topics||'').slice(0,4000),eventDate,start,webUrl(b.url),u.id],c))[0];if(b.kind==='exam')await c.query("UPDATE assessments SET kind='exam' WHERE event_id=$1",[e.id]);await notify(c,o.id,'calendar:'+e.id,'Новое событие: '+e.title,e.description,'calendar',e.id);return e;});
  }
  if(method==='PATCH'&&(m=p.match(/^\/api\/calendar-events\/(\d+)$/))){
   const b=await json(req);return transaction(async c=>{const e=(await rows('SELECT * FROM calendar_events WHERE id=$1 FOR UPDATE',[number(m[1])],c))[0];if(!e)throw fail(404,'Событие не найдено');await offering(u,e.offering_id,true,c);

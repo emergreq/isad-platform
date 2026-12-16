@@ -1,4 +1,13 @@
 import { moscowDay } from "./today-schedule.js";
+import FloatingAssistant from './FloatingAssistant.jsx';
+import UpcomingSessions from './UpcomingSessions.jsx';
+import {tasksForSession,deadlineTarget} from './session-tasks.js';
+import WeekNavigation from './WeekNavigation.jsx';
+import {weekRange} from './study-week.js';
+import {matchesSubject} from './subject-filter.js';
+import StudentAttendance from './StudentAttendance.jsx';
+import AssessmentBook from './AssessmentBook.jsx';
+import FormDialog from './FormDialog.jsx';
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -11,6 +20,10 @@ import DebtManager from "./DebtManager.jsx";
 import CourseworkPanel from "./CourseworkPanel.jsx";
 import Journal from "./AttendanceJournal.jsx";
 import CourseRequirements,{assessmentNames} from "./CourseRequirements.jsx";
+import TeacherManagement from "./TeacherManagement.jsx";
+import CurationPage from "./CurationPage.jsx";
+import ProjectApplicationDialog from './ProjectApplicationDialog.jsx';
+import {teachingGroupLabel} from './teaching-groups.js';
 import {currentRoute,useDeepFocus} from "./navigation.js";
 const menu = [
   ["home", "Главная", "◫"],
@@ -32,6 +45,7 @@ const roleNames = {
   headman: "Староста",
   teacher: "Преподаватель",
   coordinator: "Координатор",
+  curator: "Куратор",
 };
 const statuses = {
   present: "Присутствовал",
@@ -48,6 +62,7 @@ const api = async (path, options = {}) => {
   if (!r.ok) throw Error(d.error);
   return d;
 };
+const assistantCall=(path,body)=>api(path,body===undefined?{}:{method:'POST',body:JSON.stringify(body)});
 const date = (x) =>
   new Date(x).toLocaleString("ru-RU", {
     timeZone: "Europe/Moscow",
@@ -59,14 +74,14 @@ const date = (x) =>
 const option = (id, label) => ({ value: id, label });
 function Form({ title, fields, onSubmit, submit = "Сохранить", onClose }) {
   const [values, setValues] = useState(
-      Object.fromEntries(fields.map((f) => [f.name, f.value ?? ""])),
+      Object.fromEntries(fields.map((f) => [f.name, f.value ?? (f.options?.length===1?f.options[0].value:"")])),
     ),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  return (
+  const panel = (
     <section className="form-panel">
       <div className="section-head">
-        <h3>{title}</h3>
+        {title && <h3>{title}</h3>}
         {onClose && (
           <button type="button" className="link" onClick={onClose}>
             Закрыть ×
@@ -150,6 +165,7 @@ function Form({ title, fields, onSubmit, submit = "Сохранить", onClose 
       </form>
     </section>
   );
+  return onClose?<FormDialog onClose={onClose} busy={busy} label={title||'Заполнение формы'}>{panel}</FormDialog>:panel;
 }
 const field = (name, label, type = "text", value) => ({
   name,
@@ -205,7 +221,17 @@ function App() {
     [editor, setEditor] = useState(null),
     [query, setQuery] = useState(""),
     [materialCourse, setMaterialCourse] = useState("");
+  const [studyWeek,setStudyWeek]=useState(()=>weekRange().from);
+  const [weeklyOverview,setWeeklyOverview]=useState(null);
+  useEffect(()=>{if(!me)return;let active=true;const range=weekRange(studyWeek);setWeeklyOverview(null);api(`study-overview?from=${range.from}&to=${range.to}`).then(value=>{if(active)setWeeklyOverview(value);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[studyWeek,me?.id,data['study-overview']?.as_of]);
+  const [subjectFilter,setSubjectFilter]=useState('');
+  useEffect(()=>{try{setSubjectFilter(localStorage.getItem('isad.subject.'+me?.id)||'');}catch{setSubjectFilter('');}},[me?.id]);
+  const chooseSubject=value=>{setSubjectFilter(value);try{localStorage.setItem('isad.subject.'+me.id,value);}catch{}};
   const [requirements,setRequirements]=useState(null);
+  const [assistantOpen,setAssistantOpen]=useState(false);
+  useEffect(()=>{if(page==='assistant')setAssistantOpen(true);},[page]);
+  const [projectApplication,setProjectApplication]=useState(null);
+  useEffect(()=>{if(page!=='projects')setProjectApplication(null);},[page]);
   const searchRef = useRef(null);
   const [routeKey,setRouteKey]=useState(location.hash);
   useDeepFocus(data.projects,routeKey);
@@ -217,7 +243,7 @@ function App() {
     const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);
     return()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[me?.id]);
-  useEffect(()=>{const changed=()=>{const route=currentRoute();setPage(menu.some(x=>x[0]===route.page)?route.page:'home');setRouteKey(location.hash);setRequirements(null);setEditor(null);setQuery('');if(route.page==='home')api('offerings').then(offerings=>setData(d=>({...d,offerings}))).catch(()=>{});if(route.page==='projects')api('projects').then(projects=>setData(d=>({...d,projects}))).catch(()=>{});if(route.page==='sessions')api('schedule').then(schedule=>setData(d=>({...d,schedule}))).catch(()=>{});};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
+  useEffect(()=>{const changed=()=>{const route=currentRoute();setPage((menu.some(x=>x[0]===route.page)||['admin','curation'].includes(route.page))?route.page:'home');setRouteKey(location.hash);setRequirements(null);setEditor(null);setQuery('');if(route.page==='home')api('offerings').then(offerings=>setData(d=>({...d,offerings}))).catch(()=>{});if(route.page==='projects')api('projects').then(projects=>setData(d=>({...d,projects}))).catch(()=>{});if(route.page==='sessions')api('schedule').then(schedule=>setData(d=>({...d,schedule}))).catch(()=>{});};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
   useEffect(() => {
     const handleKey = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -234,6 +260,7 @@ function App() {
       const keys = [
         "sessions",
         "homework",
+        "assessments",
         "coursework",
         "attendance",
         "debts",
@@ -249,6 +276,7 @@ function App() {
         "study-overview",
       ];
       if (me?.role === "coordinator") keys.push("directory");
+      if (["coordinator","curator"].includes(me?.role)) keys.push("curation");
       setData(
         Object.fromEntries(
           await Promise.all(keys.map(async (k) => [k, await api(k)])),
@@ -294,13 +322,14 @@ function App() {
       (o) => coordinator || o.teacher_id === me?.id,
     ),
     offeringOptions = offerings.map((o) =>
-      option(o.id, `${o.title} · ${o.group_name}`),
+      option(o.id, `${o.title} · ${teachingGroupLabel(o)}`),
     );
   const navigate = (id) => {
+    if(id==='assistant'){setAssistantOpen(true);return;}
     location.hash=id; setPage(id); setRequirements(null); setEditor(null); setError(""); setQuery(""); setMaterialCourse("");
   };
   const courses = [...new Map((data.offerings || []).map(x => [x.title, x])).values()];
-  const railDeadlines = data["study-overview"]?.deadlines || [];
+  const railDeadlines = weeklyOverview?.deadlines || [];
   const pending = (data.homework || []).filter(x => !x.done).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
   const searchRows = query.trim() ? [
     ...menu.map(([id, title]) => ({ id: `page-${id}`, title, kind: "Раздел", page: id })),
@@ -311,23 +340,11 @@ function App() {
   if (checking) return <div className="empty">Загружаем кабинет…</div>;
   if (!me)
     return (
-      <main className="login">
-        <section className="login-story">
-          <Brand />
-          <div className="login-story-copy"><h2>Учиться.<br/>Создавать.<br/><em>Быть собой.</em></h2><p>Твои предметы, люди и возможности.<br/>Собрали всё в одном пространстве.</p></div>
-          <StudyArt id="login" />
-          <span className="login-story-note">a little space for big ideas ✧</span>
-        </section>
+      <main className="login login-single">
         <div className="login-card">
-          <div className="login-mobile-brand"><Brand /></div>
-          <p className="eyebrow">ПОРТАЛ КАФЕДРЫ</p>
-          <h1>
-            Всё для учёбы
-            <br />в одном месте.
-          </h1>
-          <p>Занятия, материалы и проекты вашего сообщества.</p>
+          <div className="login-card-header"><Brand /><StudyArt id="login" /></div>
+          <h1>Вход в кабинет</h1>
           <Form
-            title="Вход в кабинет"
             fields={[
               field("email", "Почта", "email", "student@example.org"),
               field("password", "Пароль", "password"),
@@ -338,21 +355,21 @@ function App() {
               setMe(await api("me"));
             }}
           />
-          <small>Демонстрационный стенд · ИСАД</small>
         </div>
       </main>
     );
   const title =
-    page === "admin" ? "Управление" : menu.find((x) => x[0] === page)?.[1];
+    page === "curation" ? "Мои группы" : page === "admin" ? "Управление" : menu.find((x) => x[0] === page)?.[1];
   return (
     <div className="layout">
       <a className="skip-link" href="#main-content">Перейти к содержимому</a>
       <aside className="sidebar">
         <Brand />
-        <div className="aside-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+
         <nav aria-label="Разделы портала">
           {[
-            ...menu,
+            ...menu.filter(([id])=>me.role!=='curator'||['home','contacts','notifications','profile'].includes(id)),
+            ...(me.role==='curator' ? [["curation", "Мои группы", "◫"]] : []),
             ...(coordinator ? [["admin", "Управление", "⚙"]] : []),
           ].map(([id, name]) => (
             <button
@@ -400,7 +417,7 @@ function App() {
 
             <h1>
               {page === "home"
-                ? `Привет, ${me.name.split(" ")[0]}`
+                ? "Главная"
                 : title}
               <span className="dot">.</span>
             </h1>
@@ -414,6 +431,7 @@ function App() {
           </div>
         )}
         {requirements&&<CourseRequirements offering={requirements} api={api} onClose={()=>setRequirements(null)} onSaved={load}/>}
+        {projectApplication&&<ProjectApplicationDialog target={projectApplication} api={api} onClose={()=>setProjectApplication(null)} onSaved={load}/>}
         {editor && (
           <Form
             key={editor.title}
@@ -421,42 +439,25 @@ function App() {
             onClose={() => setEditor(null)}
           />
         )}
-        <MvpPages courseworks={data.coursework||[]} key={routeKey} page={page} me={me} offerings={data.offerings || []} onChanged={load} onGroupChanged={async()=>{setMaterialCourse("");setQuery("");const fresh=await api("me");if(fresh.name!==me.name)setMe(fresh);else await load();}} materialCourse={materialCourse}/>
+        <MvpPages studyWeek={studyWeek} onWeekChange={setStudyWeek} subjectFilter={subjectFilter} onSubjectChange={chooseSubject} courseworks={data.coursework||[]} key={routeKey} page={page} me={me} offerings={data.offerings || []} onChanged={load} onGroupChanged={async()=>{setMaterialCourse("");setQuery("");const fresh=await api("me");if(fresh.name!==me.name)setMe(fresh);else await load();}} materialCourse={materialCourse}/>
         {page === "home" && (
           <>
             <TodaySchedule source={data.schedule} me={me} offerings={offerings}/>
-            <div className="hero">
-              <div>
-                <span className="hero-label"><Icon name="sparkle" size={14}/> УЧЁБА В ТВОЁМ РИТМЕ</span>
-                <h2>Меньше хаоса.<br/><em>Больше открытий.</em></h2>
-                <p>Всё, что нужно для нового шага,<br/>уже в твоём пространстве.</p>
-                <button onClick={() => navigate("sessions")}>Моё расписание <Icon name="arrow" size={17}/></button>
-              </div>
-              <StudyArt id="hero" />
-            </div>
-            {(data["study-overview"]?.deadlines || []).length > 0 && <section className="overview-box" style={{marginTop:18}}><div className="section-head"><h3>Ближайшие контрольные и сроки</h3><button className="link" onClick={() => navigate("calendar")}>Календарь →</button></div>{data["study-overview"].deadlines.slice(0,4).map(x => <div className="overview-item" key={x.key}><div><b>{x.title}</b><p>{x.course} · {x.date}{x.all_day ? " · время не указано" : ""}</p>{x.topics && <p>Темы: {x.topics}</p>}</div>{x.url && <a href={x.url} target="_blank" rel="noreferrer">Контест ↗</a>}</div>)}</section>}
+            <div className="section-head upcoming-heading"><div><h2>Ближайшие занятия</h2></div><button className="link" onClick={() => navigate("sessions")}>Расписание <Icon name="arrow" size={15}/></button></div>
+
+            <UpcomingSessions sessions={(data.sessions||[]).filter(s=>!s.cancelled&&new Date(s.starts_at)>=new Date()).slice(0,3)} works={data.assessments||[]}/>
+            <section className="overview-box weekly-overview" style={{marginTop:18}}><div className="section-head"><h3>Контрольные и сроки</h3><button className="link" onClick={() => navigate("calendar")}>Календарь →</button></div><WeekNavigation value={studyWeek} onChange={setStudyWeek}/>{!weeklyOverview?<p className="empty">Загружаем…</p>:railDeadlines.length?railDeadlines.map(x=><div className="overview-item" key={x.key}><div><b>{x.title}</b><p>{x.course} · {x.date}</p></div><a href={deadlineTarget(x)}>{x.assessment_id?'Задание →':'Открыть →'}</a></div>):<p className="empty">На этой неделе контрольных и сроков нет</p>}</section>
             <div className="section-head"><div><h2>Мои предметы</h2></div><button className="link" onClick={() => navigate("materials")}>Все материалы <Icon name="arrow" size={15}/></button></div>
             <div className="course-grid">
               {courses.length ? courses.map((course, i) => {
-                const materials = (data.materials || []).filter(x => x.course === course.title);
-                const tasks = (data.homework || []).filter(x => x.course === course.title && !x.done);
                 return <article className={`course-card course-tone-${i % 3}`} key={course.id} id={`course-${course.id}`}>
                   <div className="course-top"><span className="course-monogram">{course.title.split(" ").slice(0, 2).map(x => x[0]).join("").toLocaleUpperCase("ru")}</span><span className="course-group">{(course.group_names||[course.group_name]).join(' + ')}</span></div>
                   <h3>{course.title}</h3><p>{course.semester}</p>{course.assessment_type&&<span className="tag">{assessmentNames[course.assessment_type]}</span>}{course.completion_conditions&&<details className="course-conditions"><summary>Условия закрытия</summary><p className="multiline">{course.completion_conditions}</p></details>}{staff&&(coordinator||course.teacher_id===me.id)&&<button className="link" onClick={()=>setRequirements(course)}>Форма контроля и условия</button>}
-                  <div className="course-files">{materials.length ? materials.slice(0, 2).map(x => <a href={x.url} key={x.id} target="_blank" rel="noreferrer"><Icon name="materials" size={15}/><span>{x.title}</span><Icon name="arrow" size={13}/></a>) : <div className="course-no-files">Материалы ещё не добавлены</div>}</div>
-                  <div className="course-bottom"><span/><button aria-label={`Материалы: ${course.title}`} onClick={() => { navigate("materials"); setMaterialCourse(course.title); }}><Icon name="arrow" size={18}/></button></div>
+                  <div className="course-bottom"><button className="course-materials-link" aria-label={`Материалы: ${course.title}`} onClick={() => { navigate("materials"); setMaterialCourse(course.title); }}><Icon name="materials" size={17}/><span>Материалы</span><Icon name="arrow" size={17}/></button></div>
                 </article>;
               }) : <p className="empty">Предметы появятся после назначения преподаваний.</p>}
             </div>
-            <div className="section-head upcoming-heading"><div><h2>Ближайшие занятия</h2></div><button className="link" onClick={() => navigate("sessions")}>Расписание <Icon name="arrow" size={15}/></button></div>
 
-            <Sessions
-              rows={(data.sessions || [])
-                .filter(
-                  (x) => !x.cancelled && new Date(x.starts_at) >= new Date(),
-                )
-                .slice(0, 3)}
-            />
           </>
         )}
         {page === "sessions" && (
@@ -465,10 +466,12 @@ function App() {
               source={data.schedule}
               offerings={offerings}
               coordinator={coordinator}
+              teacher={me.role==='teacher'}
               mutate={mutate}
             />
+            {staff&&<details className="schedule-management"><summary>Редактировать занятия</summary>
             <div className="section-head">
-              <h2>Учебные занятия и ДЗ</h2>
+
               {staff && (
                 <button
                   className="primary"
@@ -536,12 +539,14 @@ function App() {
                   : null
               }
             />
+            </details>}
           </>
         )}
         {page === "homework" && (
           <>
-            <CourseworkPanel items={data.coursework||[]} offerings={offerings} staff={staff} api={api} onChanged={load}/>
-            {staff && (
+            <AssessmentBook studyWeek={studyWeek} onWeekChange={setStudyWeek} allOfferings={data.offerings||[]} subjectFilter={subjectFilter} onSubjectChange={chooseSubject} api={api} offerings={offerings} staff={staff} onChanged={load}
+              courseworks={data.coursework||[]}
+              newHomework={staff && (
               <button
                 className="primary"
                 onClick={() =>
@@ -553,7 +558,7 @@ function App() {
                         label: "Занятие",
                         options: (data.sessions || [])
                           .filter((s) =>
-                            offerings.some((o) => o.id === s.offering_id),
+                            offerings.some((o) => o.id === s.offering_id && matchesSubject({offering_id:o.id,course:o.title},subjectFilter,offerings)),
                           )
                           .map((s) =>
                             option(s.id, `${s.title} · ${date(s.starts_at)}`),
@@ -570,62 +575,9 @@ function App() {
                 + Задание
               </button>
             )}
-            <div className="cards">
-              {(data.homework || []).map((x) => (
-                <article key={x.id}>
-                  <div className="meta">
-                    {x.course} · до {date(x.due_at)}
-                  </div>
-                  <h3>{x.title}</h3>
-                  <p>{x.description}</p>
-                  <span className="tag">{x.session_title}</span>
-                  <div className="toolbar">
-                    <button
-                      onClick={() =>
-                        action(
-                          `homework/${x.id}/done`,
-                          {},
-                          x.done ? "DELETE" : "POST",
-                        )
-                      }
-                    >
-                      {x.done
-                        ? "✓ Выполнено · отменить"
-                        : "Отметить выполненным"}
-                    </button>
-                    {staff && (
-                      <button
-                        onClick={() =>
-                          edit(
-                            "Изменить ДЗ",
-                            [
-                              field("title", "Название", "text", x.title),
-                              field(
-                                "description",
-                                "Описание",
-                                "textarea",
-                                x.description,
-                              ),
-                              field(
-                                "due_at",
-                                "Срок",
-                                "datetime-local",
-                                localDate(x.due_at),
-                              ),
-                            ],
-                            `homework/${x.id}`,
-                            "PATCH",
-                          )
-                        }
-                      >
-                        Редактировать
-                      </button>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-            {!data.homework?.length&&!data.coursework?.length && <Empty />}
+              courseworkHeader={<CourseworkPanel creationOnly items={data.coursework||[]} offerings={offerings} staff={staff} api={api} onChanged={load}/>}
+            />
+
           </>
         )}
         {page === "attendance" && (
@@ -639,22 +591,12 @@ function App() {
                 offerings={data.offerings || []}
               />
             )}
-            {['student','headman'].includes(me.role)&&<>
-            <h2>Моя посещаемость</h2>
-            <List
-              rows={data.attendance}
-              render={(x) => (
-                <>
-                  <div className="attendance-session"><b>{x.course} · {x.title}</b><time className="attendance-date" dateTime={x.starts_at}>{new Date(x.starts_at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})} МСК</time></div>
-                  <span>{statuses[x.status]}</span>
-                </>
-              )}
-            />
-            </>}
+            {['student','headman'].includes(me.role)&&<StudentAttendance rows={data.attendance||[]} offerings={data.offerings||[]}/>}
           </>
         )}
         {page === "debts" && (
           <Retakes
+            subjectFilter={subjectFilter} onSubjectChange={chooseSubject}
             data={data}
             staff={staff}
             offerings={offeringOptions}
@@ -828,20 +770,7 @@ function App() {
                           x.owner_id !== me.id && (
                             <button
                               disabled={!!own}
-                              onClick={() =>
-                                edit(
-                                  "Заявка в проект",
-                                  [
-                                    field(
-                                      "message",
-                                      "Сообщение автору",
-                                      "textarea",
-                                    ),
-                                  ],
-                                  `roles/${r.id}/apply`,
-                                  "POST",
-                                )
-                              }
+                              onClick={() =>setProjectApplication({role_id:r.id,project:x.title,role:r.title})}
                             >
                               {own
                                 ? {
@@ -895,6 +824,13 @@ function App() {
                         }[x.status]
                       }
                     </span>
+                  <div className="candidate-profile">
+                    {x.candidate?.skills?.length>0&&<p><b>Навыки:</b> {x.candidate.skills.join(', ')}</p>}
+                    {(x.candidate?.topics?.length>0||x.candidate?.roles?.length>0)&&<p><b>Интересы:</b> {[...x.candidate.topics,...x.candidate.roles].join(', ')}</p>}
+                    {x.candidate?.bio&&<p>{x.candidate.bio}</p>}
+                    {x.resume_url?<a href={x.resume_url} target="_blank" rel="noreferrer">Резюме PDF ↗</a>:<span>Резюме ещё не приложено</span>}
+                    {x.user_id===me.id&&x.status==='pending'&&<button className="link" onClick={()=>setProjectApplication({application_id:x.id,role_id:x.role_id,project:x.project,role:x.role,message:x.message})}>Обновить резюме и профиль</button>}
+                  </div>
                   </div>
                   {x.user_id !== me.id && x.status === "pending" && (
                     <div className="toolbar">
@@ -917,23 +853,27 @@ function App() {
             />
           </>
         )}
+        {page === "curation" && me.role === 'curator' && <CurationPage data={data.curation} mutate={mutate}/>}
         {page === "admin" && coordinator && (
           <Admin
             directory={data.directory}
             offerings={data.offerings}
             edit={edit}
             mutate={mutate}
+            curation={data.curation}
           />
         )}
 
+        {page==='assistant'&&!assistantOpen&&<button className="primary" onClick={()=>setAssistantOpen(true)}>Открыть помощника</button>}
       </main>
+      <FloatingAssistant key={me.id} open={assistantOpen} onOpen={()=>setAssistantOpen(true)} onClose={()=>setAssistantOpen(false)} me={me} offerings={data.offerings||[]} call={assistantCall}/>
       <section className="study-rail" aria-label="Дедлайны и быстрые переходы">
         <div className="rail-heading"><span className="rail-symbol"><Icon name="sparkle" size={21}/></span><div><strong>Твой учебный ритм</strong></div></div>
-        <div className="rail-section-head"><h2>Ближайшие дедлайны</h2><span>{railDeadlines.length}</span></div>
-        <div className="deadline-list">{railDeadlines.length ? railDeadlines.slice(0, 4).map(x => <button key={x.key} onClick={() => navigate("calendar")}><span className={`deadline-dot ${x.priority === "Срок прошёл" ? "overdue" : ""}`}/><span><small>{x.course}</small><strong>{x.title}</strong><time dateTime={x.date}>{new Date(x.date + "T12:00:00+03:00").toLocaleDateString("ru-RU", {timeZone:"Europe/Moscow",day:"numeric",month:"long"})}{x.all_day ? " · время не указано" : ""}</time></span><Icon name="arrow" size={14}/></button>) : <div className="rail-empty"><Icon name="homework" size={26}/><strong>Ближайших сроков нет</strong><p>Данные проверены в учебном календаре.</p></div>}</div>
+        <div className="rail-section-head"><h2>Сроки недели</h2><span>{railDeadlines.length}</span></div>
+        <div className="deadline-list">{railDeadlines.length ? railDeadlines.slice(0, 4).map(x => <button key={x.key} onClick={() => {location.hash=deadlineTarget(x);}}><span className={`deadline-dot ${x.priority === "Срок прошёл" ? "overdue" : ""}`}/><span><small>{x.course}</small><strong>{x.title}</strong><time dateTime={x.date}>{new Date(x.date + "T12:00:00+03:00").toLocaleDateString("ru-RU", {timeZone:"Europe/Moscow",day:"numeric",month:"long"})}{x.all_day ? " · время не указано" : ""}</time></span><Icon name="arrow" size={14}/></button>) : <div className="rail-empty"><Icon name="homework" size={26}/><strong>{weeklyOverview?'На этой неделе сроков нет':'Загружаем…'}</strong></div>}</div>
         <div className="rail-divider"/>
 
-        <div className="quick-links"><button onClick={() => navigate("materials")}><span className="quick-icon rose"><Icon name="materials"/></span><span>Библиотека<small>Материалы: {data.materials?.length || 0}</small></span><Icon name="arrow" size={16}/></button><button onClick={() => navigate("projects")}><span className="quick-icon lilac"><Icon name="projects"/></span><span>Найти команду<small>Учебные проекты и идеи</small></span><Icon name="arrow" size={16}/></button><button onClick={() => navigate("contacts")}><span className="quick-icon mint"><Icon name="contacts"/></span><span>Быть на связи<small>Контакты кафедры</small></span><Icon name="arrow" size={16}/></button></div>
+        <div className="quick-links"><button onClick={() => navigate("materials")}><span className="quick-icon rose"><Icon name="materials"/></span><span>Библиотека<small>Материалы: {data.materials?.length || 0}</small></span><Icon name="arrow" size={16}/></button><button onClick={() => navigate("projects")}><span className="quick-icon lilac"><Icon name="projects"/></span><span>Найти команду<small>Учебные проекты и идеи</small></span><Icon name="arrow" size={16}/></button><button onClick={() => navigate("contacts")}><span className="quick-icon mint"><Icon name="contacts"/></span><span>Контакты</span><Icon name="arrow" size={16}/></button></div>
 
 
       </section>
@@ -960,7 +900,7 @@ function List({ rows = [], render }) {
     </div>
   );
 }
-function Sessions({ rows, actions }) {
+function Sessions({ rows, actions,extras }) {
   return (
     <List
       rows={rows}
@@ -972,8 +912,9 @@ function Sessions({ rows, actions }) {
               {x.title} {x.cancelled && <span className="tag">Отменено</span>}
             </b>
             <span>
-              {x.course} · {x.group_name} · {x.room || "Аудитория не указана"}
+              {x.course} · {teachingGroupLabel(x)} · {x.room || "Аудитория не указана"}
             </span>
+            {extras?.(x)}
           </div>
           <time>{date(x.starts_at)}</time>
           {actions?.(x)}
@@ -982,8 +923,8 @@ function Sessions({ rows, actions }) {
     />
   );
 }
-function Retakes({data,staff,owned,mutate,edit}) {
- return staff?<DebtManager data={data} offerings={owned} api={api} mutate={mutate} edit={edit}/>:<StudentDebts data={data} mutate={mutate}/>;
+function Retakes({data,staff,owned,mutate,edit,subjectFilter,onSubjectChange}) {
+ return staff?<DebtManager data={data} offerings={owned} api={api} mutate={mutate} edit={edit}/>:<StudentDebts data={data} mutate={mutate} offerings={data.offerings||[]} subjectFilter={subjectFilter} onSubjectChange={onSubjectChange}/>;
 }
 function HeadmanAssignments({ directory, groups, edit, mutate }) {
   const [selected, setSelected] = useState("");
@@ -1003,7 +944,7 @@ function HeadmanAssignments({ directory, groups, edit, mutate }) {
           name: "user_id",
           label: "Староста",
           options: (directory.users || [])
-            .filter((user) => user.role === "headman")
+            .filter((user) => ["student", "headman"].includes(user.role))
             .map((user) => option(user.id, user.name)),
         },
         field("starts_on", "Начало полномочий", "date"),
@@ -1070,7 +1011,7 @@ function HeadmanAssignments({ directory, groups, edit, mutate }) {
   );
 }
 
-function Admin({ directory = {}, offerings = [], edit, mutate }) {
+function Admin({ directory = {}, offerings = [], edit, mutate, curation }) {
   const users = (directory.users || []).map((u) =>
       option(u.id, `${u.name} · ${roleNames[u.role]}`),
     ),
@@ -1166,9 +1107,11 @@ function Admin({ directory = {}, offerings = [], edit, mutate }) {
           Зачислить в группу
         </button>
       </div>
+      <TeacherManagement directory={directory} offerings={offerings} mutate={mutate}/>
+      <CurationPage data={curation} coordinator mutate={mutate}/>
       <h2>Пользователи</h2>
       <List
-        rows={directory.users}
+        rows={(directory.users || []).filter(u => u.role !== 'teacher')}
         render={(x) => (
           <>
             <b>{x.name}</b>
@@ -1258,7 +1201,7 @@ function Admin({ directory = {}, offerings = [], edit, mutate }) {
           <>
             <b>{x.title}</b>
             <span>
-              {x.group_name} · {x.semester}
+              {teachingGroupLabel(x)} · {x.semester}
             </span>
           </>
         )}
