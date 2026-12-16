@@ -1,4 +1,5 @@
 import {courseKey} from '../../server/schedule-links.js';
+import {teachingGroupNames,teachingGroupLabel} from './teaching-groups.js';
 export const moscowDay=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
 const time=value=>new Date(value).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'});
 export function todayClasses(source,{date=moscowDay(Date.now()),group,subgroup=1,week='upper'}={}){
@@ -12,15 +13,17 @@ export function todayClasses(source,{date=moscowDay(Date.now()),group,subgroup=1
  return rows.sort((a,b)=>a.sort.localeCompare(b.sort)||a.title.localeCompare(b.title));
 }
 
-export function teacherTodayClasses(source,{date=moscowDay(Date.now()),week='upper',offerings=[],group=''}={}){
- const groups=[...new Set(offerings.flatMap(o=>o.group_names||[o.group_name]))].filter(g=>g&&(!group||group===g)),merged=new Map();
+export function teacherTodayClasses(source,{date=moscowDay(Date.now()),week='upper',offerings=[],group='',offeringId=null}={}){
+ const visible=offerings.filter(o=>(!offeringId||String(o.id)===String(offeringId))&&(!group||teachingGroupNames(o).includes(group)));
+ const groups=[...new Set(visible.flatMap(teachingGroupNames))],merged=new Map();
  for(const g of groups){
   const subgroups=[...new Set((source?.entries||[]).filter(e=>e.group===g).map(e=>e.subgroup))];if(!subgroups.length)subgroups.push(1);
   for(const subgroup of subgroups)for(const row of todayClasses(source,{date,group:g,subgroup,week})){
-   const offering=offerings.find(o=>(o.group_names||[o.group_name]).includes(g)&&courseKey(o.title)===courseKey(row.course));if(!offering)continue;
-   const key=row.source_type?row.id:JSON.stringify([offering.id,row.time,courseKey(row.title),row.room||'',row.warning||'']);
-   const previous=merged.get(key);if(previous){previous.group_names=[...new Set([...previous.group_names,g])];continue;}
-   merged.set(key,{...row,id:'teacher:'+key,group_names:[g]});
+   const offering=visible.find(o=>teachingGroupNames(o).includes(g)&&courseKey(o.title)===courseKey(row.course));if(!offering)continue;
+   const joint=teachingGroupNames(offering).length>1;
+   const key=row.source_type?JSON.stringify([offering.id,row.id]):JSON.stringify([offering.id,row.time,row.title.trim().toLocaleLowerCase('ru'),joint?'':row.room||'',row.warning||'']);
+   const previous=merged.get(key);if(previous){if(!previous.meeting_url&&row.meeting_url)previous.meeting_url=row.meeting_url;continue;}
+   merged.set(key,{...row,id:'teacher:'+key,offering_id:offering.id,group_names:teachingGroupNames(offering),group_label:teachingGroupLabel(offering)});
   }
  }
  return [...merged.values()].sort((a,b)=>a.sort.localeCompare(b.sort)||a.title.localeCompare(b.title));

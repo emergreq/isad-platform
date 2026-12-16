@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {todayClasses,teacherTodayClasses,moscowDay} from '../client/src/today-schedule.js';
+import {teacherScheduleEntries,teachingGroupLabel} from '../client/src/teaching-groups.js';
 test('today uses Moscow date, chosen week and subgroup, meeting links and dated changes',()=>{
  assert.equal(moscowDay('2026-11-04T22:00:00Z'),'2026-11-05');
  const entry={key:'p',group:'A',subgroup:1,week:'upper',day:'Четверг',title:'Базы данных',time:'09:00 — 10:30',meeting_url:'https://example.org/old'};
@@ -18,5 +19,17 @@ test('teacher sees own subjects across groups and subgroups, with joint classes 
  const source={entries:[{...row,key:'a'},{...row,key:'a2',subgroup:2},{...row,key:'b',group:'B'},{...row,key:'other',title:'Физика'},{...row,key:'later',subgroup:2,time:'11:00 — 12:30'},{...row,key:'c',group:'C',time:'14:00 — 15:30'}],announcements:[]};
  const offerings=[{id:1,title:'Базы данных',group_names:['A','B']},{id:2,title:'Базы данных',group_names:['C']}];
  const rows=teacherTodayClasses(source,{date:'2026-11-05',week:'upper',offerings});assert.equal(rows.length,3);assert.deepEqual(rows[0].group_names,['A','B']);assert.ok(rows.some(x=>x.time==='11:00 — 12:30'));assert.ok(rows.some(x=>x.group_names.includes('C')));assert.ok(rows.every(x=>!x.title.includes('Физика')));
- assert.equal(teacherTodayClasses(source,{date:'2026-11-05',week:'upper',offerings,group:'B'}).length,1);
+ assert.equal(teacherTodayClasses(source,{date:'2026-11-05',week:'upper',offerings,group:'B'}).length,2);
+});
+
+test('joint group is one teaching selection even when only a secondary group has a row',()=>{
+ const row={key:'b',group:'B',subgroup:1,week:'upper',day:'Четверг',title:'Базы данных (Практические)',time:'09:00 — 10:30',room:'101',meeting_url:'https://example.org/joint'};
+ const source={entries:[row,{...row,key:'b2',subgroup:2},{...row,key:'c',group:'C'}],announcements:[]};
+ const offerings=[{id:1,title:'Базы данных',group_names:['A','B']},{id:2,title:'Базы данных',group_names:['C']}];
+ const selected=teacherTodayClasses(source,{date:'2026-11-05',week:'upper',offerings,offeringId:1});
+ assert.equal(selected.length,1);assert.deepEqual(selected[0].group_names,['A','B']);assert.equal(selected[0].group_label,'Совместная группа: A + B');assert.equal(selected[0].meeting_url,row.meeting_url);
+ const weekly=teacherScheduleEntries(source,offerings,{offeringId:1,week:'upper'});assert.equal(weekly.length,1);assert.equal(weekly[0].group_label,selected[0].group_label);
+ assert.equal(teacherTodayClasses(source,{date:'2026-11-05',week:'upper',offerings}).length,2);
+ assert.equal(teacherScheduleEntries(source,offerings,{week:'upper'}).length,2);
+ assert.equal(teachingGroupLabel(offerings[1]),'C');
 });

@@ -1,0 +1,329 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2370" height="1960" viewBox="0 0 2370 1960">
+<title>ISAD Hub: proposed assistant database</title>
+<desc>13 tables, 14 foreign keys. Every relationship is routed with horizontal and vertical segments. Draft, not deployed.</desc>
+<rect x="0" y="0" width="2370" height="1960" fill="#f4f7fc" stroke="#f4f7fc"/>
+<text x="80" y="62" fill="#172c4d" font-family="Arial, sans-serif" font-size="32" font-weight="700">ISAD HUB  /  БАЗА УЧЕБНОГО АССИСТЕНТА</text>
+<text x="80" y="102" fill="#172c4d" font-family="Arial, sans-serif" font-size="20" font-weight="400">ПРОЕКТ · 11.12.2026     13 таблиц · 14 внешних ключей · прямоугольные связи</text>
+<text x="80" y="134" fill="#526581" font-family="Arial, sans-serif" font-size="18" font-weight="400">PK — первичный ключ   FK — внешний ключ   UQ — уникальность   1 / N — один / много</text>
+<polyline points="580,250 612,250 612,278 650,278" fill="none" stroke="#1457db" stroke-width="2"/>
+<text x="586" y="244" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="632" y="272" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="1150,250 1188,250 1188,278 1220,278" fill="none" stroke="#1457db" stroke-width="2"/>
+<text x="1156" y="244" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="1202" y="272" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="1150,250 1170,250 1170,708 1220,708" fill="none" stroke="#1457db" stroke-width="2"/>
+<text x="1156" y="244" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="1202" y="702" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="1720,250 1768,250 1768,250 1790,250" fill="none" stroke="#1457db" stroke-width="2"/>
+<text x="1726" y="244" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="1772" y="244" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="1720,680 1752,680 1752,278 1790,278" fill="none" stroke="#1457db" stroke-width="2"/>
+<text x="1726" y="674" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="1772" y="272" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="1720,680 1776,680 1776,708 1790,708" fill="none" stroke="#1457db" stroke-width="2"/>
+<text x="1726" y="674" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="1772" y="702" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="2290,680 2320,680 2320,1238 2290,1238" fill="none" stroke="#087d95" stroke-width="2"/>
+<text x="2296" y="674" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="2296" y="1232" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="1790,680 1740,680 1740,1608 1720,1608" fill="none" stroke="#087d95" stroke-width="2"/>
+<text x="1772" y="674" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="1726" y="1602" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="650,680 630,680 630,1188 580,1188" fill="none" stroke="#7250b5" stroke-width="2"/>
+<text x="632" y="674" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="586" y="1182" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="580,1160 605,1160 605,1188 650,1188" fill="none" stroke="#7250b5" stroke-width="2"/>
+<text x="586" y="1154" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="632" y="1182" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="1150,1160 1190,1160 1190,1160 1220,1160" fill="none" stroke="#087d95" stroke-width="2"/>
+<text x="1156" y="1154" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="1202" y="1154" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="1790,1210 1760,1210 1760,1188 1720,1188" fill="none" stroke="#087d95" stroke-width="2"/>
+<text x="1772" y="1204" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="1726" y="1182" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="650,680 615,680 615,708 580,708" fill="none" stroke="#47667e" stroke-width="2"/>
+<text x="632" y="674" fill="#47667e" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="586" y="702" fill="#47667e" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<polyline points="80,250 35,250 35,736 80,736" fill="none" stroke="#47667e" stroke-width="2"/>
+<text x="62" y="244" fill="#47667e" font-family="Arial, sans-serif" font-size="13" font-weight="700">1</text>
+<text x="62" y="730" fill="#47667e" font-family="Arial, sans-serif" font-size="13" font-weight="700">N</text>
+<rect x="80" y="170" width="500" height="158" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="80" y="170" width="500" height="66" fill="#1457db" stroke="#1457db"/>
+<text x="96" y="200" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">subjects</text>
+<text x="96" y="223" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Предметы</text>
+<text x="94" y="253" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK</text>
+<text x="171" y="257" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">id</text>
+<text x="423" y="256" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="81" y="264" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="94" y="281" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">UQ</text>
+<text x="171" y="285" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">portal_subject_id</text>
+<text x="423" y="284" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<text x="94" y="309" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="171" y="313" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">name</text>
+<text x="423" y="312" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<rect x="650" y="170" width="500" height="186" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="650" y="170" width="500" height="66" fill="#1457db" stroke="#1457db"/>
+<text x="666" y="200" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">offerings</text>
+<text x="666" y="223" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Преподавания</text>
+<text x="664" y="253" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK</text>
+<text x="741" y="257" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">id</text>
+<text x="993" y="256" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="651" y="264" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="664" y="281" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">FK</text>
+<text x="741" y="285" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">subject_id</text>
+<text x="993" y="284" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<text x="664" y="309" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">UQ</text>
+<text x="741" y="313" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">portal_offering_id</text>
+<text x="993" y="312" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="651" y="320" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="664" y="337" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="741" y="341" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">term_label</text>
+<text x="993" y="340" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<rect x="1220" y="170" width="500" height="186" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="1220" y="170" width="500" height="66" fill="#1457db" stroke="#1457db"/>
+<text x="1236" y="200" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">lessons</text>
+<text x="1236" y="223" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Занятия</text>
+<text x="1234" y="253" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK</text>
+<text x="1311" y="257" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">id</text>
+<text x="1563" y="256" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="1221" y="264" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1234" y="281" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">FK</text>
+<text x="1311" y="285" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">offering_id</text>
+<text x="1563" y="284" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<text x="1234" y="309" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1311" y="313" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">lesson_no</text>
+<text x="1563" y="312" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">integer</text>
+<rect x="1221" y="320" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1234" y="337" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1311" y="341" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">topic</text>
+<text x="1563" y="340" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<rect x="1220" y="600" width="500" height="242" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="1220" y="600" width="500" height="66" fill="#1457db" stroke="#1457db"/>
+<text x="1236" y="630" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">materials</text>
+<text x="1236" y="653" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Карточки материалов</text>
+<text x="1234" y="683" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK</text>
+<text x="1311" y="687" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">id</text>
+<text x="1563" y="686" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="1221" y="694" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1234" y="711" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">FK</text>
+<text x="1311" y="715" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">offering_id</text>
+<text x="1563" y="714" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<text x="1234" y="739" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">UQ</text>
+<text x="1311" y="743" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">portal_material_id</text>
+<text x="1563" y="742" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="1221" y="750" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1234" y="767" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1311" y="771" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">title</text>
+<text x="1563" y="770" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<text x="1234" y="795" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1311" y="799" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">kind</text>
+<text x="1563" y="798" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<rect x="1221" y="806" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1234" y="823" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1311" y="827" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">archived_at</text>
+<text x="1563" y="826" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">timestamptz ?</text>
+<rect x="1790" y="170" width="500" height="130" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="1790" y="170" width="500" height="66" fill="#1457db" stroke="#1457db"/>
+<text x="1806" y="200" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">lesson_materials</text>
+<text x="1806" y="223" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Материалы занятия</text>
+<text x="1804" y="253" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK/FK</text>
+<text x="1881" y="257" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">lesson_id</text>
+<text x="2133" y="256" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="1791" y="264" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1804" y="281" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK/FK</text>
+<text x="1881" y="285" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">material_id</text>
+<text x="2133" y="284" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="1790" y="600" width="500" height="326" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="1790" y="600" width="500" height="66" fill="#1457db" stroke="#1457db"/>
+<text x="1806" y="630" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">document_versions</text>
+<text x="1806" y="653" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Версии документов</text>
+<text x="1804" y="683" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK</text>
+<text x="1881" y="687" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">id</text>
+<text x="2133" y="686" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="1791" y="694" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1804" y="711" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">FK</text>
+<text x="1881" y="715" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">material_id</text>
+<text x="2133" y="714" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<text x="1804" y="739" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1881" y="743" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">version_no</text>
+<text x="2133" y="742" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">integer</text>
+<rect x="1791" y="750" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1804" y="767" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1881" y="771" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">portal_file_id</text>
+<text x="2133" y="770" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">uuid</text>
+<text x="1804" y="795" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700">UQ</text>
+<text x="1881" y="799" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">ingest_key</text>
+<text x="2133" y="798" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">uuid</text>
+<rect x="1791" y="806" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1804" y="823" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1881" y="827" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">checksum</text>
+<text x="2133" y="826" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">varchar(64)</text>
+<text x="1804" y="851" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1881" y="855" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">pipeline_version</text>
+<text x="2133" y="854" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<rect x="1791" y="862" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1804" y="879" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1881" y="883" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">status</text>
+<text x="2133" y="882" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<text x="1804" y="907" fill="#1457db" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1881" y="911" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">created_at</text>
+<text x="2133" y="910" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">timestamptz</text>
+<rect x="1790" y="1130" width="500" height="242" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="1790" y="1130" width="500" height="66" fill="#087d95" stroke="#087d95"/>
+<text x="1806" y="1160" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">chunks</text>
+<text x="1806" y="1183" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Фрагменты документов</text>
+<text x="1804" y="1213" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK</text>
+<text x="1881" y="1217" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">id</text>
+<text x="2133" y="1216" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="1791" y="1224" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1804" y="1241" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">FK</text>
+<text x="1881" y="1245" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">version_id</text>
+<text x="2133" y="1244" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<text x="1804" y="1269" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1881" y="1273" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">page</text>
+<text x="2133" y="1272" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">integer</text>
+<rect x="1791" y="1280" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1804" y="1297" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1881" y="1301" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">ordinal</text>
+<text x="2133" y="1300" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">integer</text>
+<text x="1804" y="1325" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1881" y="1329" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">content</text>
+<text x="2133" y="1328" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<rect x="1791" y="1336" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1804" y="1353" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1881" y="1357" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">search</text>
+<text x="2133" y="1356" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">tsvector ?</text>
+<rect x="1220" y="1500" width="500" height="270" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="1220" y="1500" width="500" height="66" fill="#087d95" stroke="#087d95"/>
+<text x="1236" y="1530" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">index_jobs</text>
+<text x="1236" y="1553" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Попытки обработки</text>
+<text x="1234" y="1583" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK</text>
+<text x="1311" y="1587" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">id</text>
+<text x="1563" y="1586" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="1221" y="1594" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1234" y="1611" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">FK</text>
+<text x="1311" y="1615" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">version_id</text>
+<text x="1563" y="1614" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<text x="1234" y="1639" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1311" y="1643" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">attempt</text>
+<text x="1563" y="1642" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">integer</text>
+<rect x="1221" y="1650" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1234" y="1667" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1311" y="1671" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">status</text>
+<text x="1563" y="1670" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<text x="1234" y="1695" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1311" y="1699" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">error_code</text>
+<text x="1563" y="1698" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text ?</text>
+<rect x="1221" y="1706" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1234" y="1723" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1311" y="1727" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">created_at</text>
+<text x="1563" y="1726" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">timestamptz</text>
+<text x="1234" y="1751" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1311" y="1755" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">finished_at</text>
+<text x="1563" y="1754" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">timestamptz ?</text>
+<rect x="650" y="600" width="500" height="130" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="650" y="600" width="500" height="66" fill="#7250b5" stroke="#7250b5"/>
+<text x="666" y="630" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">actors</text>
+<text x="666" y="653" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Пользователи: технические ID</text>
+<text x="664" y="683" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK</text>
+<text x="741" y="687" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">id</text>
+<text x="993" y="686" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="651" y="694" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="664" y="711" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700">UQ</text>
+<text x="741" y="715" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">portal_user_id</text>
+<text x="993" y="714" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<rect x="80" y="1080" width="500" height="186" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="80" y="1080" width="500" height="66" fill="#7250b5" stroke="#7250b5"/>
+<text x="96" y="1110" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">conversations</text>
+<text x="96" y="1133" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Диалоги</text>
+<text x="94" y="1163" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK</text>
+<text x="171" y="1167" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">id</text>
+<text x="423" y="1166" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">uuid</text>
+<rect x="81" y="1174" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="94" y="1191" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700">FK</text>
+<text x="171" y="1195" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">owner_id</text>
+<text x="423" y="1194" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<text x="94" y="1219" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="171" y="1223" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">title</text>
+<text x="423" y="1222" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text ?</text>
+<rect x="81" y="1230" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="94" y="1247" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="171" y="1251" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">created_at</text>
+<text x="423" y="1250" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">timestamptz</text>
+<rect x="650" y="1080" width="500" height="270" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="650" y="1080" width="500" height="66" fill="#7250b5" stroke="#7250b5"/>
+<text x="666" y="1110" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">messages</text>
+<text x="666" y="1133" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Сообщения</text>
+<text x="664" y="1163" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK</text>
+<text x="741" y="1167" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">id</text>
+<text x="993" y="1166" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="651" y="1174" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="664" y="1191" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700">FK</text>
+<text x="741" y="1195" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">conversation_id</text>
+<text x="993" y="1194" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">uuid</text>
+<text x="664" y="1219" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="741" y="1223" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">role</text>
+<text x="993" y="1222" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<rect x="651" y="1230" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="664" y="1247" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="741" y="1251" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">content</text>
+<text x="993" y="1250" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<text x="664" y="1275" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="741" y="1279" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">mode</text>
+<text x="993" y="1278" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<rect x="651" y="1286" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="664" y="1303" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="741" y="1307" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">model_name</text>
+<text x="993" y="1306" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text ?</text>
+<text x="664" y="1331" fill="#7250b5" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="741" y="1335" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">created_at</text>
+<text x="993" y="1334" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">timestamptz</text>
+<rect x="1220" y="1080" width="500" height="158" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="1220" y="1080" width="500" height="66" fill="#087d95" stroke="#087d95"/>
+<text x="1236" y="1110" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">answer_sources</text>
+<text x="1236" y="1133" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Источники ответов</text>
+<text x="1234" y="1163" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK/FK</text>
+<text x="1311" y="1167" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">message_id</text>
+<text x="1563" y="1166" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="1221" y="1174" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="1234" y="1191" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK/FK</text>
+<text x="1311" y="1195" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">chunk_id</text>
+<text x="1563" y="1194" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<text x="1234" y="1219" fill="#087d95" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="1311" y="1223" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">citation_no</text>
+<text x="1563" y="1222" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">integer</text>
+<rect x="80" y="600" width="500" height="270" fill="#ffffff" stroke="#cbd7e8"/>
+<rect x="80" y="600" width="500" height="66" fill="#47667e" stroke="#47667e"/>
+<text x="96" y="630" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">search_runs</text>
+<text x="96" y="653" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="400">Замеры поиска</text>
+<text x="94" y="683" fill="#47667e" font-family="Arial, sans-serif" font-size="13" font-weight="700">PK</text>
+<text x="171" y="687" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">id</text>
+<text x="423" y="686" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<rect x="81" y="694" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="94" y="711" fill="#47667e" font-family="Arial, sans-serif" font-size="13" font-weight="700">FK</text>
+<text x="171" y="715" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">actor_id</text>
+<text x="423" y="714" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint</text>
+<text x="94" y="739" fill="#47667e" font-family="Arial, sans-serif" font-size="13" font-weight="700">FK</text>
+<text x="171" y="743" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">subject_id</text>
+<text x="423" y="742" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">bigint ?</text>
+<rect x="81" y="750" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="94" y="767" fill="#47667e" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="171" y="771" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">query</text>
+<text x="423" y="770" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">text</text>
+<text x="94" y="795" fill="#47667e" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="171" y="799" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">result_count</text>
+<text x="423" y="798" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">integer</text>
+<rect x="81" y="806" width="498" height="28" fill="#f7f9fd" stroke="#f7f9fd"/>
+<text x="94" y="823" fill="#47667e" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="171" y="827" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">elapsed_ms</text>
+<text x="423" y="826" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">integer</text>
+<text x="94" y="851" fill="#47667e" font-family="Arial, sans-serif" font-size="13" font-weight="700"></text>
+<text x="171" y="855" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">created_at</text>
+<text x="423" y="854" fill="#526581" font-family="Arial, sans-serif" font-size="16" font-weight="400">timestamptz</text>
+<text x="80" y="1569" fill="#172c4d" font-family="Arial, sans-serif" font-size="19" font-weight="700">ЧТО ОСТАЁТСЯ В ПОРТАЛЕ</text>
+<text x="80" y="1608" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">Группы, права, расписание, задания, оценки и вход.</text>
+<text x="80" y="1638" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">portal_* — внешние ID, а не межбазовые FK.</text>
+<text x="80" y="1668" fill="#172c4d" font-family="Arial, sans-serif" font-size="18" font-weight="400">Права проверяются при каждом запросе и открытии файла.</text>
+<text x="80" y="1859" fill="#526581" font-family="Arial, sans-serif" font-size="19" font-weight="400">Схема показывает структуру. Триггеры, процедуры, частичные и GIN-индексы описаны в README и требуют SQL-миграций.</text>
+<text x="80" y="1898" fill="#526581" font-family="Arial, sans-serif" font-size="18" font-weight="400">Прямое соединение = FK. Пересечение линий без точки не означает дополнительной связи. ? = допускается NULL.</text>
+</svg>

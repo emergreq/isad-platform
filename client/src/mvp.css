@@ -80,3 +80,46 @@
 .today-schedule{margin-bottom:28px;background:white;border:1px solid #dbe5fb;border-radius:22px;padding:24px}.today-schedule h2{margin:0 0 6px}.today-filters{display:flex;gap:14px;justify-content:flex-end;margin:12px 0}.today-filters label{font-size:12px;display:flex;align-items:center;gap:8px;color:#64799b}.today-filters select{padding:8px 12px}.today-classes{display:grid;gap:12px}.today-class{display:flex;align-items:center;gap:18px;padding:17px;background:#f6f8ff;border:1px solid #e5ebfb;border-left:4px solid #0860f0;border-radius:14px}.today-class>time{font-size:14px;font-weight:700;color:#0644c9;min-width:125px}.today-class>div{flex:1;min-width:0}.today-class h3{font-size:16px;margin:0 0 5px}.today-class .meta{display:block}.today-class .primary{text-decoration:none;white-space:nowrap;font-size:13px}.today-class.changed{border-left-color:#e2a338}.today-warning{color:#94601d;margin:5px 0;font-size:13px}.assignment-roster{margin-top:22px}.today-schedule>.section-head{gap:14px;flex-wrap:wrap}@media(max-width:700px){.today-class{flex-wrap:wrap}.today-class>time{min-width:auto}.today-class>div{flex-basis:65%}.today-class .primary{margin-left:auto}}
 
 .retake-result-panel{padding:20px;border:1px solid #dbe5fb;border-radius:16px;margin:14px 0;background:#f8faff}.retake-result-panel>label{max-width:320px}.result-students{margin:16px 0}.result-students .result-state{margin-left:auto;font-size:12px;color:#597196;min-width:115px}.retake-cards>article:has(.retake-result-panel){grid-column:1/-1}.retake-result-panel .section-head{margin-top:18px;gap:12px;flex-wrap:wrap}
+
+.today-filters { flex-wrap: wrap; }
+.today-filters label, .schedule-filters label { min-width: 0; max-width: 100%; }
+.today-filters select, .schedule-filters select { min-width: 0; max-width: 100%; }
+.today-schedule .section-head > div { min-width: 0; }
+.today-schedule .meta { overflow-wrap: anywhere; }
+
+.attendance-calendar { max-width: 760px; margin: 20px 0 24px; padding: 18px; border: 1px solid #dbe5f5; border-radius: 18px; background: #fff; }
+.attendance-calendar-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.attendance-calendar-heading h3 { margin: 0 auto 0 0; text-transform: capitalize; font-size: 18px; }
+.attendance-calendar-heading button { flex-shrink: 0; }
+.attendance-calendar-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
+.attendance-weekday { text-align: center; font-size: 12px; color: #637594; padding: 4px 0 8px; }
+.attendance-day { min-width: 0; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 2px; border: 1px solid transparent; border-radius: 10px; background: #f7f9fd; color: #16325c; }
+.attendance-day small { font-size: 10px; color: #1757ca; }
+.attendance-day.has-classes { background: #eaf1ff; border-color: #cadbff; font-weight: 650; }
+.attendance-day.outside { color: #94a0b4; background: transparent; }
+.attendance-day.all-cancelled small { color: #956b45; text-decoration: line-through; }
+.attendance-day[aria-current="date"] { border-color: #0754ed; }
+.attendance-day[aria-pressed="true"] { background: #0754ed; color: #fff; border-color: #0754ed; }
+.attendance-day[aria-pressed="true"] small { color: #fff; }
+.attendance-day:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+.attendance-session-list { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
+.attendance-session-list button { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid #dbe5f5; background: #fff; color: #16325c; border-radius: 12px; }
+.attendance-session-list button[aria-pressed="true"] { border-color: #0754ed; background: #eaf1ff; }
+.attendance-session-list time { font-weight: 650; color: #0754ed; }
+@media(max-width:540px) {
+ .attendance-calendar { padding: 12px; }
+ .attendance-calendar-heading { gap: 8px; flex-wrap: wrap; }
+ .attendance-calendar-heading h3 { font-size: 16px; }
+ .attendance-calendar-grid { gap: 3px; }
+ .attendance-day { min-height: 52px; }
+ .attendance-day small { font-size: 8px; }
+}
+
+.calendar-inline-editor { margin-top: 16px; scroll-margin-top: 20px; }
+.calendar-inline-editor .form-panel { margin: 0; padding: 20px; background: #f8faff; border-color: #d7e4fc; }
+.calendar-inline-editor .error { margin-bottom: 0; }
+
+.candidate-profile { margin: 12px 0; min-width: 0; }
+.candidate-profile p { margin: 6px 0; font-size: 13px; color: #526581; overflow-wrap: anywhere; }
+.candidate-profile p b { display: inline; font-size: inherit; }
+.candidate-profile a { display: inline-block; margin-right: 14px; }

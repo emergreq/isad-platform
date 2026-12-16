@@ -5,7 +5,9 @@ export async function notificationsWithLinks(u){
  const result=(await pool.query('SELECT * FROM notifications WHERE recipient_id=$1 ORDER BY created_at DESC LIMIT 100',[u.id])).rows;
  for(const n of result){
   n.href=null;n.external_url=null;
-  if(n.target_page==='homework'){
+  if(n.target_page==='homework'&&/^assessment(?::|-)/.test(n.event_key)){
+   if((await pool.query(`SELECT a.id FROM assessments a JOIN offerings o ON o.id=a.offering_id WHERE a.id=$3 AND ${readAccess}`,[u.id,u.role,n.target_id])).rowCount)n.href=`#homework/assessment-${n.target_id}`;
+  }else if(n.target_page==='homework'){
    const h=(await pool.query(`SELECT h.id,to_char(h.due_at AT TIME ZONE 'Europe/Moscow','YYYY-MM-DD') date FROM homework h JOIN sessions s ON s.id=h.session_id JOIN offerings o ON o.id=s.offering_id WHERE h.id=$3 AND ${readAccess}`,[u.id,u.role,n.target_id])).rows[0];
    if(h)n.href=`#calendar/homework-${h.id}?date=${h.date}`;
   }else if(n.target_page==='calendar'){

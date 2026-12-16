@@ -1,0 +1,145 @@
+// Proposed assistant database, not an applied migration. 2026-12-11.
+// Layout and connector routing are editor settings, not DBML schema settings.
+Project isad_rag_assistant {
+  database_type: 'PostgreSQL'
+  Note: 'Черновик БД учебного RAG-ассистента. См. README о триггерах, правах и SQL-индексах.'
+}
+
+Table subjects {
+  id bigint [pk, increment]
+  portal_subject_id bigint [not null, unique, note: 'Внешний ID портала; не межбазовый FK']
+  name text [not null, check: `length(trim(name)) > 0`]
+}
+
+Table offerings {
+  id bigint [pk, increment]
+  subject_id bigint [not null]
+  portal_offering_id bigint [not null, unique]
+  term_label text [not null]
+  Note: 'Копия контекста преподавания. Права и совместные группы определяет портал.'
+}
+
+Table lessons {
+  id bigint [pk, increment]
+  offering_id bigint [not null]
+  lesson_no integer [not null, check: `lesson_no > 0`]
+  topic text [not null, check: `length(trim(topic)) > 0`]
+  indexes { (offering_id, lesson_no) [unique] }
+}
+
+Table materials {
+  id bigint [pk, increment]
+  offering_id bigint [not null]
+  portal_material_id bigint [not null, unique]
+  title text [not null, check: `length(trim(title)) > 0`]
+  kind text [not null, check: `kind IN ('presentation','guide','task','code','other')`]
+  archived_at timestamptz
+}
+
+Table lesson_materials {
+  lesson_id bigint [not null]
+  material_id bigint [not null]
+  indexes {
+    (lesson_id, material_id) [pk]
+    material_id
+  }
+  Note: 'M:N. Триггер сверяет преподавание занятия и материала; принадлежность преподаванию неизменяема.'
+}
+
+Table document_versions {
+  id bigint [pk, increment]
+  material_id bigint [not null]
+  version_no integer [not null, check: `version_no > 0`]
+  portal_file_id uuid [not null, note: 'Внешняя ссылка на защищённый файл; не FK в другую БД']
+  ingest_key uuid [not null, unique, note: 'Идемпотентность запроса регистрации']
+  checksum varchar(64) [not null]
+  pipeline_version text [not null]
+  status text [not null, default: 'pending', check: `status IN ('pending','processing','ready','published','archived','failed')`]
+  created_at timestamptz [not null, default: `now()`]
+  indexes { (material_id, version_no) [unique] }
+  Note: 'SQL: UNIQUE(material_id) WHERE status=published. Опубликованный/архивный текст неизменяем. Архивация не удаляет цитаты.'
+}
+
+Table chunks {
+  id bigint [pk, increment]
+  version_id bigint [not null]
+  page integer [not null, check: `page > 0`]
+  ordinal integer [not null, check: `ordinal >= 0`]
+  content text [not null, check: `length(trim(content)) > 0`]
+  search tsvector [note: 'SQL: generated Russian full-text vector + GIN index']
+  indexes { (version_id, page, ordinal) [unique] }
+}
+
+Table index_jobs {
+  id bigint [pk, increment]
+  version_id bigint [not null]
+  attempt integer [not null, check: `attempt > 0`]
+  status text [not null, default: 'queued', check: `status IN ('queued','running','succeeded','failed')`]
+  error_code text [note: 'Технический код, без содержимого документов и секретов']
+  created_at timestamptz [not null, default: `now()`]
+  finished_at timestamptz
+  indexes { (version_id, attempt) [unique] }
+}
+
+Table actors {
+  id bigint [pk, increment]
+  portal_user_id text [not null, unique]
+  Note: 'Только технический ID. Без ФИО, контактов и паролей.'
+}
+
+Table conversations {
+  id uuid [pk]
+  owner_id bigint [not null]
+  title text
+  created_at timestamptz [not null, default: `now()`]
+  indexes { (owner_id, created_at) }
+}
+
+Table messages {
+  id bigint [pk, increment]
+  conversation_id uuid [not null]
+  role text [not null, check: `role IN ('user','assistant')`]
+  content text [not null, check: `length(trim(content)) > 0`]
+  mode text [not null, check: `mode IN ('search','explanation','portal_data')`]
+  model_name text
+  created_at timestamptz [not null, default: `now()`]
+  indexes { (conversation_id, created_at, id) }
+}
+
+Table answer_sources {
+  message_id bigint [not null]
+  chunk_id bigint [not null]
+  citation_no integer [not null, check: `citation_no > 0`]
+  indexes {
+    (message_id, chunk_id) [pk]
+    (message_id, citation_no) [unique]
+    chunk_id
+  }
+  Note: 'Только проверенные источники ответа ассистента; кандидаты поиска не равны использованным цитатам.'
+}
+
+Table search_runs {
+  id bigint [pk, increment]
+  actor_id bigint [not null]
+  subject_id bigint [note: 'NULL означает поиск по всем доступным предметам']
+  query text [not null, check: `length(trim(query)) > 0`]
+  result_count integer [not null, check: `result_count >= 0`]
+  elapsed_ms integer [not null, check: `elapsed_ms >= 0`]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Не является журналом прав доступа. Срок хранения/удаление определяется отдельно.'
+}
+
+Ref: offerings.subject_id > subjects.id [delete: restrict]
+Ref: lessons.offering_id > offerings.id [delete: restrict]
+Ref: materials.offering_id > offerings.id [delete: restrict]
+Ref: lesson_materials.lesson_id > lessons.id [delete: cascade]
+Ref: lesson_materials.material_id > materials.id [delete: cascade]
+Ref: document_versions.material_id > materials.id [delete: restrict]
+Ref: chunks.version_id > document_versions.id [delete: restrict]
+Ref: index_jobs.version_id > document_versions.id [delete: cascade]
+Ref: conversations.owner_id > actors.id [delete: cascade]
+Ref: messages.conversation_id > conversations.id [delete: cascade]
+Ref: answer_sources.message_id > messages.id [delete: cascade]
+Ref: answer_sources.chunk_id > chunks.id [delete: restrict]
+Ref: search_runs.actor_id > actors.id [delete: cascade]
+Ref: search_runs.subject_id > subjects.id [delete: restrict]

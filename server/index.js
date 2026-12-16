@@ -1,6 +1,11 @@
+import {assistantRouting} from './assistant-routing.js';
+import {assessments} from './assessments.js';
 import {notifyProjectMatches} from './project-interests.js';
 import { mvp } from "./mvp.js";
 import { features, NO_ROUTE } from "./features.js";
+import {curation} from './curation.js';
+import {journalCalendar} from './journal-calendar.js';
+import {applyToProject,projectApplications,updateApplicationProfile} from './project-applications.js';
 import http from "node:http";
 import { pool, transaction } from "./db.js";
 import { verifyPassword, newToken, tokenHash } from "./security.js";
@@ -49,7 +54,7 @@ async function user(req) {
     ?.slice(4);
   if (!token) return null;
   const r = await pool.query(
-    "SELECT u.id,u.name,u.email,u.role FROM login_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",
+    "SELECT u.id,u.name,u.email,u.role FROM login_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.disabled_at IS NULL",
     [tokenHash(token)],
   );
   return r.rows[0];
@@ -61,7 +66,7 @@ async function main(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "POST" && p === "/api/login") {
     const b = await body(req);
-    const r = await pool.query("SELECT * FROM users WHERE email=$1", [
+    const r = await pool.query("SELECT * FROM users WHERE email=$1 AND disabled_at IS NULL", [
       String(b.email || "").toLowerCase(),
     ]);
     if (
@@ -100,6 +105,14 @@ async function main(req, res) {
     return { ok: true };
   }
   if (req.method === "GET" && p === "/api/me") return u;
+  const routed = await assistantRouting(req,u);
+  if (routed !== undefined) return routed;
+  const assessment = await assessments(req,u);
+  if (assessment !== undefined) return assessment;
+  const journal = await journalCalendar(req,u);
+  if (journal !== undefined) return journal;
+  const curated = await curation(req,u);
+  if (curated !== undefined) return curated;
   const extension = await mvp(req, res, u);
   if (extension !== undefined) return extension;
   const feature = await features(req, res, u);
@@ -151,7 +164,7 @@ async function main(req, res) {
   if (req.method === "GET" && p === "/api/attendance")
     return (
       await pool.query(
-        `SELECT a.status,a.updated_at,s.title,s.starts_at,c.title course FROM attendance a JOIN sessions s ON s.id=a.session_id JOIN offerings o ON o.id=s.offering_id JOIN courses c ON c.id=o.course_id WHERE a.student_id=$1 ORDER BY s.starts_at DESC`,
+        `SELECT a.session_id,a.status,a.updated_at,s.offering_id,o.course_id,s.title,s.starts_at,c.title course FROM attendance a JOIN sessions s ON s.id=a.session_id JOIN offerings o ON o.id=s.offering_id JOIN courses c ON c.id=o.course_id WHERE a.student_id=$1 ORDER BY s.starts_at DESC`,
         [u.id],
       )
     ).rows;
@@ -162,20 +175,9 @@ async function main(req, res) {
       )
     ).rows;
   if (req.method === "POST" && /^\/api\/roles\/\d+\/apply$/.test(p)) {
-    if (!["student", "headman"].includes(u.role))
-      throw fail(403, "Доступно студентам");
-    const b = await body(req);
-    const role = number(p.split("/")[3]);
-    await pool.query(
-      "INSERT INTO applications(role_id,user_id,message) VALUES($1,$2,$3)",
-      [
-        role,
-        u.id,
-        typeof b.message === "string" ? b.message.slice(0, 2000) : "",
-      ],
-    );
-    return { ok: true };
+    return applyToProject(u,p.split('/')[3],await body(req));
   }
+  if(req.method==='PATCH'&&/^\/api\/applications\/\d+\/profile$/.test(p))return updateApplicationProfile(u,p.split('/')[3],await body(req));
   if (req.method === "POST" && p === "/api/projects") {
     const b=await body(req);
     return transaction(async c=>{
@@ -192,12 +194,7 @@ async function main(req, res) {
     });
   }
   if (req.method === "GET" && p === "/api/applications")
-    return (
-      await pool.query(
-        `SELECT a.*,u.name applicant,r.title role,p.title project FROM applications a JOIN users u ON u.id=a.user_id JOIN project_roles r ON r.id=a.role_id JOIN projects p ON p.id=r.project_id WHERE p.owner_id=$1 OR a.user_id=$1 ORDER BY a.id DESC`,
-        [u.id],
-      )
-    ).rows;
+    return projectApplications(u);
   if (req.method === "POST" && /^\/api\/applications\/\d+\/accept$/.test(p)) {
     const id = number(p.split("/")[3]);
     // владелец, статус отклика, блокировка и лимит мест — в функции accept_application

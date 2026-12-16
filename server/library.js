@@ -105,7 +105,8 @@ export async function libraryRoutes(req,res,u){
   if(f.material_id){const material=(await pool.query('SELECT * FROM materials WHERE id=$1',[f.material_id])).rows[0];await offering(u,material.offering_id);if(!material.published&&u.role!=='coordinator'&&(await offering(u,material.offering_id)).teacher_id!==u.id)throw fail(404,'Файл недоступен');}
   else if(f.purpose!=='schedule'&&f.owner_id!==u.id&&u.role!=='coordinator'){
    const allowed=(await pool.query(`SELECT 1 FROM credit_requests cr JOIN offerings o ON o.id=cr.offering_id WHERE o.teacher_id=$1 AND cr.snapshot->>'certificate_file_id'=$2`,[u.id,f.id])).rowCount;
-   if(!allowed)throw fail(404,'Файл недоступен');
+   const applicantResume=(await pool.query(`SELECT 1 FROM applications a JOIN project_roles pr ON pr.id=a.role_id JOIN projects p ON p.id=pr.project_id WHERE a.resume_file_id=$1 AND a.user_id=$2 AND p.owner_id=$3 AND $4='application/pdf' AND $5='personal' LIMIT 1`,[f.id,f.owner_id,u.id,f.mime,f.purpose])).rowCount;
+   if(!allowed&&!applicantResume)throw fail(404,'Файл недоступен');
   }
   const resolved=resolve(root,f.storage_name);if(!resolved.startsWith(root+'/')&&!resolved.startsWith(root+'\\'))throw fail(404,'Файл недоступен');
   const bytes=await readFile(resolved);res.setHeader('Content-Type',f.mime);res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Disposition',`${f.mime==='application/pdf'?'inline':'attachment'}; filename="file${extname(f.storage_name)}"; filename*=UTF-8''${encodeURIComponent(f.original_name)}`);res.end(bytes);return {ok:true};
@@ -115,7 +116,7 @@ export async function libraryRoutes(req,res,u){
   if(b.course_id){args.push(number(b.course_id));filter+=` AND o.course_id=$${args.length}`;}
   if(b.material_id){args.push(number(b.material_id));filter+=` AND m.id=$${args.length}`;}
   const allowed=(await pool.query(`SELECT f.id FROM stored_files f JOIN materials m ON m.id=f.material_id JOIN offerings o ON o.id=m.offering_id WHERE m.published AND NOT f.archived AND f.status='ready' AND ${readAccess}${filter}`,args)).rows.map(x=>x.id);
-  try{return await assistantCall('/internal/search',{owner_id:String(u.id),query,explain:b.explain===true,allowed_files:allowed,conversation_id:b.conversation_id||null});}catch(e){throw fail(503,e.message||'Поиск временно недоступен');}
+  try{return await assistantCall('/internal/search',{owner_id:String(u.id),query,explain:b.explain===true,allowed_files:allowed,conversation_id:b.conversation_id||null},b.explain===true?120000:30000);}catch(e){throw fail(503,e.message||'Поиск временно недоступен');}
  }
  return undefined;
 }
