@@ -56,10 +56,27 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await db.query("SELECT count(*)::int n FROM notifications WHERE event_key=$1",['cancel-session:'+session.id])).rows[0].n,1);
    const calendar=(await request('student','calendar?from=2026-11-01&to=2026-11-30')).data;assert.equal(calendar.find(x=>x.source_type==='session').status,'cancelled');assert.equal(calendar.find(x=>x.source_type==='homework').status,'published');
   });
+  await t.test('profile and achievement require personal files even for the owner',async()=>{
+   const upload=await fetch(base+'profile/files?filename=resume.pdf',{method:'POST',headers:{cookie:cookies.student},body:'%PDF-1.4'});
+   assert.equal(upload.status,200);
+   const {id}=await upload.json();
+   assert.equal((await db.query('SELECT purpose FROM stored_files WHERE id=$1',[id])).rows[0].purpose,'personal');
+   await assert.rejects(db.query("UPDATE stored_files SET purpose='library' WHERE id=$1",[id]),{code:'23514',constraint:'stored_files_purpose_material_check'});
+   const profile=()=>request('student','profile','PATCH',{resume_file_id:id});
+   const certificate=()=>request('student','achievements','POST',{certificate_file_id:id,title:'Test',contribution:'Test',result:'participation'});
+   await db.query("UPDATE stored_files SET purpose='schedule' WHERE id=$1",[id]);
+   assert.equal((await profile()).status,404);
+   assert.equal((await certificate()).status,404);
+   await db.query("UPDATE stored_files SET purpose='personal' WHERE id=$1",[id]);
+   assert.equal((await profile()).status,200);
+   assert.equal((await certificate()).status,200);
+  });
   await t.test('file upload is authorised and text is indexed in separate knowledge database',async()=>{
    const endpoint='library/upload?'+new URLSearchParams({offering_id:'1',filename:'notes.sql',title:'Внешний ключ',lesson_no:'1'});
    const denied=await fetch(base+endpoint,{method:'POST',headers:{cookie:cookies.student},body:'SELECT 1;'});assert.equal(denied.status,404);
    const result=await fetch(base+endpoint,{method:'POST',headers:{cookie:cookies.teacher},body:'-- Внешний ключ обеспечивает ссылочную целостность.\nSELECT 1;'});assert.equal(result.status,200);const saved=await result.json();file=saved.id;material=saved.material_id;
+   assert.equal((await db.query('SELECT purpose FROM stored_files WHERE id=$1',[file])).rows[0].purpose,'library');
+   await assert.rejects(db.query("UPDATE stored_files SET purpose='personal' WHERE id=$1",[file]),{code:'23514',constraint:'stored_files_purpose_material_check'});
    for(let i=0;i<70;i++){const f=(await db.query('SELECT status FROM stored_files WHERE id=$1',[file])).rows[0];if(f.status==='ready')break;if(f.status==='error')throw Error('Indexing failed');await new Promise(r=>setTimeout(r,100));}
    assert.equal((await db.query('SELECT status FROM stored_files WHERE id=$1',[file])).rows[0].status,'ready');
    assert.equal((await db.query('SELECT lesson_no FROM materials WHERE id=$1',[material])).rows[0].lesson_no,1);

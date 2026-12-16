@@ -109,12 +109,12 @@ export async function mvp(req,res,u){
  }
  if(method==='PATCH'&&p==='/api/profile'){
   const b=await json(req);const skillIds=Array.isArray(b.skills)?[...new Set(b.skills.map(number))]:[];if(skillIds.length>50)throw fail(400,'Слишком много навыков');
-  if(b.resume_file_id&&!(await rows('SELECT 1 FROM stored_files WHERE id=$1 AND owner_id=$2 AND material_id IS NULL',[b.resume_file_id,u.id])).length)throw fail(404,'Резюме недоступно');
+  if(b.resume_file_id&&!(await rows("SELECT 1 FROM stored_files WHERE id=$1 AND owner_id=$2 AND material_id IS NULL AND purpose='personal'",[b.resume_file_id,u.id])).length)throw fail(404,'Резюме недоступно');
   return transaction(async c=>{if(b.name!==undefined)await c.query('UPDATE users SET name=$2 WHERE id=$1',[u.id,text(b.name,150).replace(/\s+/g,' ')]);await c.query('INSERT INTO user_profiles(user_id,bio,resume_file_id) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET bio=EXCLUDED.bio,resume_file_id=EXCLUDED.resume_file_id',[u.id,String(b.bio||'').slice(0,2000),b.resume_file_id||null]);await c.query('DELETE FROM user_skills WHERE user_id=$1',[u.id]);for(const skill of skillIds)await c.query('INSERT INTO user_skills VALUES($1,$2)',[u.id,skill]);return {ok:true};});
  }
  if(method==='POST'&&p==='/api/achievements'){
   const b=await json(req);if(!['student','headman'].includes(u.role))throw fail(403,'Доступно студенту');if(!['participation','prize','winner'].includes(b.result))throw fail(400,'Укажите результат');
-  if(b.certificate_file_id&&!(await rows('SELECT 1 FROM stored_files WHERE id=$1 AND owner_id=$2 AND material_id IS NULL',[b.certificate_file_id,u.id])).length)throw fail(404,'Сертификат недоступен');
+  if(b.certificate_file_id&&!(await rows("SELECT 1 FROM stored_files WHERE id=$1 AND owner_id=$2 AND material_id IS NULL AND purpose='personal'",[b.certificate_file_id,u.id])).length)throw fail(404,'Сертификат недоступен');
   return (await rows('INSERT INTO achievements(owner_id,hackathon_id,title,github_url,contribution,certificate_file_id,result) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[u.id,b.hackathon_id?number(b.hackathon_id):null,text(b.title,200),webUrl(b.github_url),text(b.contribution),b.certificate_file_id||null,b.result]))[0];
  }
  if(method==='GET'&&p==='/api/credit-requests')return rows(`SELECT cr.*,u.name student,c.title course,g.name group_name,offering_group_names(o.id) group_names,h.title hackathon FROM credit_requests cr JOIN users u ON u.id=cr.student_id JOIN offerings o ON o.id=cr.offering_id JOIN courses c ON c.id=o.course_id JOIN groups g ON g.id=o.group_id JOIN hackathons h ON h.id=cr.hackathon_id WHERE cr.student_id=$1 OR (o.teacher_id=$1 AND $2='teacher') OR $2='coordinator' ORDER BY cr.created_at DESC`,[u.id,u.role]);

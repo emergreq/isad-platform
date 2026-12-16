@@ -26,7 +26,8 @@ export async function indexFile(file,material){
   await pool.query("UPDATE stored_files SET status='ready',page_count=$2,error=NULL WHERE id=$1",[file.id,pages.length]);
  }catch(e){await pool.query("UPDATE stored_files SET status='error',error=$2 WHERE id=$1",[file.id,String(e.message).slice(0,250)]);}
 }
-export async function saveFile(bytes,filename,owner,materialId=null){
+export async function saveFile(bytes,filename,owner,materialId=null,purpose=materialId==null?'personal':'library'){
+ const status=purpose==='schedule'?'reference':'pending';
  const ext=extname(filename).toLowerCase();const types={'.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.sql':'text/plain','.dbml':'text/plain','.yml':'text/plain','.yaml':'text/plain','.txt':'text/plain','.md':'text/plain','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
  if(!types[ext])throw fail(400,'Поддерживаются PDF, DOCX, SQL, DBML, YAML, TXT, MD и XLSX');
  if(!bytes.length||bytes.length>25*1024*1024)throw fail(413,'Размер файла: от 1 байта до 25 МБ');
@@ -35,7 +36,7 @@ export async function saveFile(bytes,filename,owner,materialId=null){
  const checksum=createHash('sha256').update(bytes).digest('hex');
  if(materialId){const existing=(await pool.query('SELECT * FROM stored_files WHERE material_id=$1 AND checksum=$2',[materialId,checksum])).rows[0];if(existing){if(existing.archived)await pool.query('UPDATE stored_files SET archived=false WHERE id=$1',[existing.id]);return {...existing,archived:false};}}
  const id=randomUUID(),storageName=id+ext;await mkdir(root,{recursive:true});await writeFile(join(root,storageName),bytes,{flag:'wx'});
- try{return (await pool.query('INSERT INTO stored_files(id,owner_id,material_id,original_name,storage_name,mime,size,checksum) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',[id,owner,materialId,filename.slice(0,220),storageName,types[ext],bytes.length,checksum])).rows[0];}
+ try{return (await pool.query('INSERT INTO stored_files(id,owner_id,material_id,original_name,storage_name,mime,size,checksum,purpose,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *',[id,owner,materialId,filename.slice(0,220),storageName,types[ext],bytes.length,checksum,purpose,status])).rows[0];}
  catch(e){await unlink(join(root,storageName));throw e;}
 }
 export async function libraryRoutes(req,res,u){

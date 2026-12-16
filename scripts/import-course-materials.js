@@ -47,7 +47,6 @@ for(const item of manifest){
  const key='course-pack-20261104:'+item.file;
  const material=(await pool.query(`INSERT INTO materials(offering_id,title,url,kind,topic,author,lesson_no,source_date,import_key) VALUES($1,$2,'',$3,$4,$5,$6,$7,$8) ON CONFLICT(import_key) DO UPDATE SET topic=EXCLUDED.topic RETURNING *`,[context.offers[item.course],item.title,item.kind,item.topic,item.author,item.lesson_no,item.source_date,key])).rows[0];
  const bytes=await readFile(root+'/files/'+item.file);const file=await saveFile(bytes,item.original_name,context.admin,material.id);
- await pool.query("UPDATE stored_files SET purpose='library' WHERE id=$1",[file.id]);
  await pool.query('UPDATE materials SET url=$2 WHERE id=$1',[material.id,'/api/files/'+file.id]);
  try{await assistantCall('/internal/index',{file_id:file.id,material_id:material.id,title:material.title,version:material.version,checksum:file.checksum,pages:item.pages},120000);await pool.query("UPDATE stored_files SET status='ready',page_count=$2,error=NULL WHERE id=$1",[file.id,item.original_name.endsWith('.pdf')?item.pages.length:null]);count++;console.log('Imported:',item.title);}
  catch(e){await pool.query("UPDATE stored_files SET status='error',error=$2 WHERE id=$1",[file.id,e.message]);throw e;}
@@ -55,7 +54,7 @@ for(const item of manifest){
 const scheduleBytes=await readFile(root+'/files/schedule.xlsx');
 const checksum=createHash('sha256').update(scheduleBytes).digest('hex');
 let sf=(await pool.query("SELECT * FROM stored_files WHERE purpose='schedule' AND checksum=$1",[checksum])).rows[0];
-if(!sf){sf=await saveFile(scheduleBytes,"Расписание ИСАД 2-4 26''.xlsx",context.admin);await pool.query("UPDATE stored_files SET purpose='schedule',status='reference' WHERE id=$1",[sf.id]);}
+if(!sf){sf=await saveFile(scheduleBytes,"Расписание ИСАД 2-4 26''.xlsx",context.admin,null,'schedule');}
 let entries=[];
 for(const sheet of SHEETS){const result=parseSchedule(await readFile(root+'/'+sheet.name+'.csv','utf8'),sheet);entries.push(...result.entries);}
 if(!(await pool.query('SELECT 1 FROM schedule_imports WHERE checksum=$1 AND published_at IS NOT NULL',[checksum])).rowCount)await pool.query('INSERT INTO schedule_imports(checksum,entries,source_url,created_by,published_at) VALUES($1,$2,$3,$4,now())',[checksum,JSON.stringify(entries),'/api/files/'+sf.id,context.admin]);
