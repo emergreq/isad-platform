@@ -6,6 +6,8 @@
 
 [Инструкция для сокомандников: запуск на другом компьютере](docs/TEAM-SETUP.md).
 
+[ИИ-ассистент: архитектура, ML, RAG и план на пять дней](docs/AGENT-FIVE-DAY-PLAN.md).
+
 ## Быстрый запуск
 
 Нужны Git и Docker Desktop с Linux containers. Склонируйте проект:
