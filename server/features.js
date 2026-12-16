@@ -54,6 +54,19 @@ const staff = (u) => {
 };
 const rows = async (sql, args = [], c = pool) =>
   (await c.query(sql, args)).rows;
+// Оба пути записи сначала блокируют выбранные долги через FOR UPDATE.
+async function ensureNoActiveRegistration(c, debtIds) {
+  const active = await rows(
+    `SELECT 1 FROM retake_registrations x
+     JOIN retakes r ON r.id = x.retake_id
+     WHERE x.debt_id = ANY($1::int[])
+       AND x.result IS NULL AND r.status = 'scheduled'
+     LIMIT 1`,
+    [debtIds], c,
+  );
+  if (active.length) throw error(409, "По этому долгу уже есть запись на сдачу");
+}
+
 async function offering(u, value, c = pool) {
   staff(u);
   const o = (
@@ -496,7 +509,7 @@ export async function features(req, res, u) {
     return transaction(async c=>{
       const debts=await rows('SELECT * FROM debts WHERE id=ANY($1::int[]) AND offering_id=$2 AND NOT closed ORDER BY id FOR UPDATE',[debtIds,o.id],c);
       if(debts.length!==debtIds.length)throw error(400,'Выберите открытые долги по своему предмету');
-      if(kind==='retake'&&(await rows("SELECT 1 FROM retake_registrations x JOIN retakes r ON r.id=x.retake_id WHERE x.debt_id=ANY($1::int[]) AND x.result IS NULL AND r.status='scheduled' AND r.kind='retake'",[debtIds],c)).length)throw error(409,'У выбранного студента уже назначена пересдача по этому долгу');
+      if (kind === 'retake') await ensureNoActiveRegistration(c, debtIds);
       const capacity=kind==='retake'?debtIds.length:id(b.capacity);
       const r=(await rows("INSERT INTO retakes(offering_id,starts_at,room,capacity,kind) VALUES($1,$2,$3,$4,$5) RETURNING *",[o.id,start,text(b.room,200),capacity,kind],c))[0];
       await c.query('INSERT INTO retake_eligibility(retake_id,debt_id) SELECT $1,unnest($2::int[])',[r.id,debtIds]);
@@ -556,16 +569,7 @@ export async function features(req, res, u) {
       if(!(await rows('SELECT 1 FROM retake_eligibility WHERE retake_id=$1 AND debt_id=$2',[r.id,d.id],c)).length)throw error(403,'Вы не включены в список должников на этот день');
       if(r.status==='cancelled')throw error(409,"Встреча отменена");
       if (r.starts_at <= new Date()) throw error(409, "Встреча уже началась");
-      if (
-        (
-          await rows(
-            "SELECT 1 FROM retake_registrations x JOIN retakes r ON r.id=x.retake_id WHERE x.debt_id=$1 AND x.result IS NULL AND r.status='scheduled' AND r.kind='debt_day'",
-            [d.id],
-            c,
-          )
-        ).length
-      )
-        throw error(409, "Вы уже записаны на сдачу этого долга");
+      await ensureNoActiveRegistration(c, [d.id]);
       const count = (
         await rows(
           "SELECT count(*)::int n FROM retake_registrations WHERE retake_id=$1",

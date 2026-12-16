@@ -309,6 +309,27 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await request('student',`retakes/${day.id}/register`,'POST',{debt_id:d.id})).status,403);
    assert.equal((await request('other',`retakes/${day.id}/register`,'POST',{debt_id:other.id})).status,200);
   });
+  for (const first of ['student','teacher','concurrent']) {
+   await t.test('one active booking per debt across meeting types: '+first,async()=>{
+    const debt=await request('teacher','debts','POST',{offering_id:1,student_id:1,reason:'Лабораторная',source:'Журнал'});
+    assert.equal(debt.status,200);
+    const id=debt.data.id;
+    const body={offering_id:1,room:'501',debt_ids:[id]};
+    const day=await request('teacher','retakes','POST',{...body,kind:'debt_day',capacity:2,starts_at:'2099-06-05T10:00:00+03:00'});
+    assert.equal(day.status,200);
+    const register=()=>request('student','retakes/'+day.data.id+'/register','POST',{debt_id:id});
+    const assign=()=>request('teacher','retakes','POST',{...body,kind:'retake',starts_at:'2099-06-03T10:00:00+03:00'});
+    const responses=first==='concurrent'?await Promise.all([register(),assign()]):
+     first==='student'?[await register(),await assign()]:[await assign(),await register()];
+    const statuses=responses.map(r=>r.status);
+    assert.deepEqual(first==='concurrent'?statuses.sort():statuses,[200,409]);
+    const records=await db.query('SELECT retake_id FROM retake_registrations WHERE debt_id=$1',[id]);
+    assert.equal(records.rowCount,1);
+    const meeting=records.rows[0].retake_id;
+    assert.equal((await request('teacher','retakes/'+meeting+'/result','POST',{debt_id:id,result:'failed',note:'Повторная попытка'})).status,200);
+    assert.equal((await (meeting===day.data.id?assign():register())).status,200);
+   });
+  }
   await t.test('retake results close only selected students from one group atomically',async()=>{
    const debts=(await request('teacher','debts','POST',{offering_id:1,student_ids:[1,3],reason:'Итоговая работа',source:'Ведомость'})).data;
    const a=debts.find(x=>x.student_id===1),b=debts.find(x=>x.student_id===3);
