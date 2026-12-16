@@ -200,31 +200,26 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await request('student','me')).data.name,'Тестовый Студент');
    assert.equal((await request('other','me')).data.name,'other');
   });
-  await t.test('profile group selection updates all teaching access and keeps past records',async()=>{
+  await t.test('students can change timetable subgroup but cannot change memberships',async()=>{
    const fixture=[{key:'group-a',sheet:'2 курс',day:'Понедельник',lesson:1,time:'09:00 — 10:30',group:'A',subgroup:1,week:'upper',title:'Group A'}, {key:'group-b',sheet:'3 курс',day:'Вторник',lesson:2,time:'10:45 — 12:15',group:'B',subgroup:2,week:'upper',title:'Group B'}, {key:'group-c',sheet:'4 курс',day:'Среда',lesson:3,time:'12:30 — 14:00',group:'C',subgroup:1,week:'upper',title:'Group C'}];
    await db.query('INSERT INTO schedule_imports(checksum,entries,source_url,created_by,published_at) VALUES($1,$2,$3,4,now())',['group-fixture',JSON.stringify(fixture),'https://example.org/schedule']);
    assert.deepEqual((await request('student','schedule')).data.entries.map(x=>x.group),['A']);
    assert.equal((await request('teacher','schedule')).data.entries.length,1);
    assert.equal((await request('coordinator','schedule')).data.entries.length,3);
-   assert.ok((await request('student','profile')).data.group_options.some(x=>x.name==='C'));
-   assert.equal((await request('student','profile/group','POST',{group:'Unknown',subgroup:1})).status,400);
-   assert.equal((await request('teacher','profile/group','POST',{group:'B',subgroup:1})).status,403);
-   await db.query("INSERT INTO attendance(session_id,student_id,status,updated_by) SELECT id,1,'present',2 FROM sessions WHERE offering_id=1 AND NOT cancelled ORDER BY id LIMIT 1");
-   const previousAttendance=(await db.query('SELECT count(*)::int n FROM attendance WHERE student_id=1')).rows[0].n;
-   assert.equal((await request('student','profile/group','POST',{group:'B',subgroup:2})).status,200);
-   const profile=(await request('student','profile')).data;assert.deepEqual(profile.groups.map(g=>g.name),['B']);assert.equal(profile.subgroup,2);
-   const schedule=(await request('student','schedule')).data;assert.deepEqual(schedule.entries.map(x=>x.group),['B']);assert.equal(schedule.subgroup,2);
-   assert.ok((await request('student','offerings')).data.every(x=>x.group_name==='B'));
-   assert.equal((await request('student','library')).data.length,0);
-   assert.equal((await request('student','calendar?from=2026-11-01&to=2026-11-30')).data.length,0);
-   assert.equal((await fetch(base+'files/'+file,{headers:{cookie:cookies.student}})).status,404);
-   assert.equal((await request('student','assistant/search','POST',{query:'Relational database integrity'})).data.sources.length,0);
-   assert.equal((await db.query('SELECT count(*)::int n FROM attendance WHERE student_id=1')).rows[0].n,previousAttendance);
-   assert.equal((await request('student','profile/group','POST',{group:'C',subgroup:1})).status,200);
-   assert.deepEqual((await request('student','schedule')).data.entries.map(x=>x.group),['C']);
-   await Promise.all(['A','B'].map(group=>request('student','profile/group','POST',{group,subgroup:1})));
-   assert.equal((await request('student','profile')).data.groups.length,1);
-   await request('student','profile/group','POST',{group:'A',subgroup:1});
+   const memberships = () => db.query('SELECT * FROM memberships ORDER BY user_id, group_id, starts_on');
+   const before = (await memberships()).rows;
+   assert.equal((await request('student','profile/group','POST',{group:'B',subgroup:2})).status,404);
+   assert.equal((await request('student','profile/subgroup','POST',{subgroup:3})).status,400);
+   assert.equal((await request('teacher','profile/subgroup','POST',{subgroup:2})).status,403);
+   assert.deepEqual(await request('student','profile/subgroup','POST',{subgroup:2}),
+    {status:200,data:{ok:true,subgroup:2}});
+   const profile = (await request('student','profile')).data;
+   assert.deepEqual(profile.groups.map(g=>g.name),['A']);
+   assert.equal(profile.subgroup,2);
+   const schedule = (await request('student','schedule')).data;
+   assert.deepEqual(schedule.entries.map(x=>x.group),['A']);
+   assert.equal(schedule.subgroup,2);
+   assert.deepEqual((await memberships()).rows,before);
   });
   await t.test('joint groups share one set of materials, homework, roster and notifications',async()=>{
    assert.equal((await request('teacher2','offerings/1/groups','PUT',{groups:['A','B']})).status,404);
@@ -250,8 +245,8 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    await request('teacher',`sessions/${s.id}/cancel`,'POST',{reason:'Общая отмена'});
    assert.ok((await request('other','notifications')).data.some(n=>n.event_key==='cancel-session:'+s.id));
    assert.equal((await db.query('SELECT count(*)::int n FROM homework WHERE id=$1',[work.id])).rows[0].n,1);
-   await db.query("INSERT INTO groups(name) VALUES('ИСАД-101'),('ИСАД-102')");assert.ok(!(await request('student','profile')).data.group_options.some(g=>g.name.startsWith('ИСАД-10')));
-   await request('teacher','offerings/1/groups','PUT',{groups:['A']});assert.ok(!(await request('other','library')).data.some(m=>m.offering_id===1));
+   await db.query("INSERT INTO groups(name) VALUES('ИСАД-101'),('ИСАД-102')");assert.ok(!(await request('teacher','offerings/1/groups')).data.options.some(g=>g.name.startsWith('ИСАД-10')));
+   assert.equal((await request('teacher','offerings/1/groups','PUT',{groups:['A']})).status,200);assert.ok(!(await request('other','library')).data.some(m=>m.offering_id===1));
   });
   await t.test('coursework requirements, deadlines and progress are scoped to joint groups',async()=>{
    const upload=await fetch(base+'library/upload?'+new URLSearchParams({offering_id:1,filename:'requirements.txt',title:'Требования',draft:'coursework'}),{method:'POST',headers:{cookie:cookies.teacher},body:'Требования к курсовой работе'});assert.equal(upload.status,200);const f=await upload.json();

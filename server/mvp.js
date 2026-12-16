@@ -1,6 +1,6 @@
 import {pool,transaction} from './db.js';
 import {libraryRoutes} from './library.js';
-import {groupOptions,setProfileGroup} from './profile-group.js';
+import {setProfileSubgroup} from './profile-group.js';
 import {attachMeetingLinks,courseKey,projectJointSchedule} from './schedule-links.js';
 import {reschedule} from './reschedule.js';
 import {jointGroups} from './joint-groups.js';
@@ -35,7 +35,7 @@ export async function mvp(req,res,u){
   const o=await offering(u,url.searchParams.get('offering_id'),true);
   return rows("SELECT DISTINCT u.id,u.name FROM memberships mm JOIN users u ON u.id=mm.user_id WHERE offering_has_group($1,mm.group_id) AND u.role IN ('student','headman') AND mm.starts_on<=CURRENT_DATE AND (mm.ends_on IS NULL OR mm.ends_on>=CURRENT_DATE) ORDER BY u.name,u.id",[o.id]);
  }
- if(method==='POST'&&p==='/api/profile/group')return setProfileGroup(req,u);
+ if(method==='POST'&&p==='/api/profile/subgroup')return setProfileSubgroup(req,u);
  if(method==='GET'&&p==='/api/schedule'){
   const latest=(await rows('SELECT id,entries,source_url,published_at FROM schedule_imports WHERE published_at IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 1'))[0];
   const personal=['student','headman'].includes(u.role);
@@ -105,7 +105,7 @@ export async function mvp(req,res,u){
  if(method==='POST'&&p==='/api/hackathons'){staff(u);const b=await json(req);if(b.starts_on&&b.ends_on&&b.ends_on<b.starts_on)throw fail(400,'Конец раньше начала');return (await rows('INSERT INTO hackathons(title,description,organizer,starts_on,ends_on,source_url,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[text(b.title,200),String(b.description||'').slice(0,4000),String(b.organizer||'').slice(0,200),b.starts_on?day(b.starts_on):null,b.ends_on?day(b.ends_on):null,webUrl(b.source_url),u.id]))[0];}
  if(method==='GET'&&p==='/api/profile'){
   const profile=(await rows('SELECT * FROM user_profiles WHERE user_id=$1',[u.id]))[0]||{bio:'',resume_file_id:null};
-  return {...profile,subgroup:profile.subgroup||1,group_options:await groupOptions(),name:u.name,email:u.email,groups:await rows('SELECT g.* FROM groups g JOIN memberships m ON m.group_id=g.id WHERE m.user_id=$1 AND m.starts_on<=CURRENT_DATE AND (m.ends_on IS NULL OR m.ends_on>=CURRENT_DATE)',[u.id]),skills:await rows('SELECT s.* FROM skills s JOIN user_skills us ON us.skill_id=s.id WHERE us.user_id=$1',[u.id]),skill_options:await rows('SELECT * FROM skills ORDER BY name'),achievements:await rows('SELECT a.*,h.title hackathon FROM achievements a LEFT JOIN hackathons h ON h.id=a.hackathon_id WHERE owner_id=$1 ORDER BY a.id DESC',[u.id])};
+  return {...profile,subgroup:profile.subgroup||1,name:u.name,email:u.email,groups:await rows('SELECT g.* FROM groups g JOIN memberships m ON m.group_id=g.id WHERE m.user_id=$1 AND m.starts_on<=CURRENT_DATE AND (m.ends_on IS NULL OR m.ends_on>=CURRENT_DATE)',[u.id]),skills:await rows('SELECT s.* FROM skills s JOIN user_skills us ON us.skill_id=s.id WHERE us.user_id=$1',[u.id]),skill_options:await rows('SELECT * FROM skills ORDER BY name'),achievements:await rows('SELECT a.*,h.title hackathon FROM achievements a LEFT JOIN hackathons h ON h.id=a.hackathon_id WHERE owner_id=$1 ORDER BY a.id DESC',[u.id])};
  }
  if(method==='PATCH'&&p==='/api/profile'){
   const b=await json(req);const skillIds=Array.isArray(b.skills)?[...new Set(b.skills.map(number))]:[];if(skillIds.length>50)throw fail(400,'Слишком много навыков');
