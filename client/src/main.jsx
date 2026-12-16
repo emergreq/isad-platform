@@ -1016,9 +1016,14 @@ function HeadmanAssignments({ directory, groups, edit, mutate }) {
         if (previous?.starts_on === values.starts_on) {
           throw Error("Назначение уже начинается в этот день. Если оно запланировано, сначала отмените его.");
         }
-        if (previous && !window.confirm(
-          `Заменить старосту ${name(previous.user_id)} на ${name(Number(values.user_id))} с ${showDate(values.starts_on)}? Прежние полномочия закончатся накануне.`,
-        )) return false;
+        if (previous) {
+          const lastDay = new Date(values.starts_on + "T00:00:00Z");
+          lastDay.setUTCDate(lastDay.getUTCDate() - 1);
+          const lastDate = showDate(lastDay.toISOString().slice(0, 10));
+          if (!window.confirm(
+            `Заменить старосту ${name(previous.user_id)} на ${name(Number(values.user_id))} с ${showDate(values.starts_on)}? Последний день полномочий прежнего старосты — ${lastDate}.`,
+          )) return false;
+        }
         return mutate("headmen", {
           ...values,
           group_id: group.value,
