@@ -1,3 +1,4 @@
+import { moscowDay } from "./today-schedule.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -78,7 +79,7 @@ function Form({ title, fields, onSubmit, submit = "Сохранить", onClose 
           setBusy(true);
           setError("");
           try {
-            await onSubmit(
+            const result = await onSubmit(
               Object.fromEntries(
                 Object.entries(values).map(([k, v]) => [
                   k,
@@ -89,7 +90,7 @@ function Form({ title, fields, onSubmit, submit = "Сохранить", onClose 
                 ]),
               ),
             );
-            onClose?.();
+            if (result !== false) onClose?.();
           } catch (e) {
             setError(e.message);
           } finally {
@@ -282,7 +283,11 @@ function App() {
     }
   };
   const edit = (title, fields, path, method = "POST") =>
-    setEditor({ title, fields, onSubmit: (v) => mutate(path, v, method) });
+    setEditor({
+      title,
+      fields,
+      onSubmit: typeof path === "function" ? path : (v) => mutate(path, v, method),
+    });
   const staff = ["teacher", "coordinator"].includes(me?.role),
     coordinator = me?.role === "coordinator";
   const offerings = (data.offerings || []).filter(
@@ -917,6 +922,7 @@ function App() {
             directory={data.directory}
             offerings={data.offerings}
             edit={edit}
+            mutate={mutate}
           />
         )}
 
@@ -979,7 +985,87 @@ function Sessions({ rows, actions }) {
 function Retakes({data,staff,owned,mutate,edit}) {
  return staff?<DebtManager data={data} offerings={owned} api={api} mutate={mutate} edit={edit}/>:<StudentDebts data={data} mutate={mutate}/>;
 }
-function Admin({ directory = {}, offerings = [], edit }) {
+function HeadmanAssignments({ directory, groups, edit, mutate }) {
+  const [selected, setSelected] = useState("");
+  const group = groups.find((item) => String(item.value) === selected) ?? groups[0];
+  const assignments = group
+    ? (directory.headmen || []).filter((item) => item.group_id === group.value)
+    : [];
+  const today = moscowDay(Date.now());
+  const name = (id) => (directory.users || []).find((user) => user.id === id)?.name ?? id;
+  const showDate = (date) => date.split("-").reverse().join(".");
+
+  function assign() {
+    edit(
+      `Назначить старосту · ${group.label}`,
+      [
+        {
+          name: "user_id",
+          label: "Староста",
+          options: (directory.users || [])
+            .filter((user) => user.role === "headman")
+            .map((user) => option(user.id, user.name)),
+        },
+        field("starts_on", "Начало полномочий", "date"),
+        { ...field("ends_on", "Окончание полномочий", "date"), required: false },
+      ],
+      async (values) => {
+        const previous = assignments.find((item) =>
+          item.starts_on <= values.starts_on && (!item.ends_on || item.ends_on >= values.starts_on),
+        );
+        if (previous?.starts_on === values.starts_on) {
+          throw Error("Назначение уже начинается в этот день. Если оно запланировано, сначала отмените его.");
+        }
+        if (previous && !window.confirm(
+          `Заменить старосту ${name(previous.user_id)} на ${name(Number(values.user_id))} с ${showDate(values.starts_on)}? Прежние полномочия закончатся накануне.`,
+        )) return false;
+        return mutate("headmen", {
+          ...values,
+          group_id: group.value,
+          replace_assignment_id: previous?.id ?? null,
+        });
+      },
+    );
+  }
+
+  return (
+    <section>
+      <h2>Старосты по группам</h2>
+      <div className="toolbar">
+        <label>
+          Учебная группа
+          <select value={group ? String(group.value) : ""} onChange={(e) => setSelected(e.target.value)}>
+            {!group && <option value="">Нет групп</option>}
+            {groups.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+        <button className="primary" disabled={!group} onClick={assign}>Назначить старосту</button>
+      </div>
+      <List rows={assignments} render={(item) => {
+        const future = item.starts_on > today;
+        const status = future ? "Запланировано" : item.ends_on && item.ends_on < today ? "Завершено" : "Действует";
+        return (
+          <>
+            <div>
+              <b>{name(item.user_id)}</b>
+              <span>
+                {group.label} · с {showDate(item.starts_on)}
+                {item.ends_on ? ` по ${showDate(item.ends_on)}` : " · бессрочно"} · {status}
+              </span>
+            </div>
+            {future && <button className="link" onClick={() => edit(
+              `Отменить назначение ${name(item.user_id)} в группе ${group.label} с ${showDate(item.starts_on)}?`,
+              [],
+              () => mutate(`headmen/${item.id}`, {}, "DELETE"),
+            )}>Отменить назначение</button>}
+          </>
+        );
+      }} />
+    </section>
+  );
+}
+
+function Admin({ directory = {}, offerings = [], edit, mutate }) {
   const users = (directory.users || []).map((u) =>
       option(u.id, `${u.name} · ${roleNames[u.role]}`),
     ),
@@ -1074,32 +1160,6 @@ function Admin({ directory = {}, offerings = [], edit }) {
         >
           Зачислить в группу
         </button>
-        <button
-          className="primary"
-          onClick={() =>
-            edit(
-              "Назначить старосту",
-              [
-                {
-                  name: "user_id",
-                  label: "Староста",
-                  options: (directory.users || [])
-                    .filter((u) => u.role === "headman")
-                    .map((u) => option(u.id, u.name)),
-                },
-                { name: "group_id", label: "Группа", options: groups },
-                field("starts_on", "Начало полномочий", "date"),
-                {
-                  ...field("ends_on", "Окончание полномочий", "date"),
-                  required: false,
-                },
-              ],
-              "headmen",
-            )
-          }
-        >
-          Назначить старосту
-        </button>
       </div>
       <h2>Пользователи</h2>
       <List
@@ -1185,6 +1245,7 @@ function Admin({ directory = {}, offerings = [], edit }) {
           </>
         )}
       />
+      <HeadmanAssignments directory={directory} groups={groups} edit={edit} mutate={mutate} />
       <h2>Преподавания</h2>
       <List
         rows={offerings}

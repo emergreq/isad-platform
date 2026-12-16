@@ -144,7 +144,9 @@ export async function features(req, res, u) {
       courses: await rows("SELECT * FROM courses ORDER BY title"),
       users: await rows("SELECT id,name,email,role FROM users ORDER BY name"),
       memberships: await rows("SELECT * FROM memberships"),
-      headmen: await rows("SELECT * FROM headman_assignments"),
+      headmen: await rows(
+        "SELECT id, user_id, group_id, starts_on::text, ends_on::text FROM headman_assignments ORDER BY starts_on, id",
+      ),
     };
   }
   if (method === "POST" && p === "/api/groups") {
@@ -222,32 +224,76 @@ export async function features(req, res, u) {
   if (method === "POST" && p === "/api/headmen") {
     admin(u);
     const b = await json(req);
-    const start = day(b.starts_on),
-      end = b.ends_on ? day(b.ends_on) : null;
+    const userId = id(b.user_id);
+    const groupId = id(b.group_id);
+    const start = day(b.starts_on);
+    const end = b.ends_on ? day(b.ends_on) : null;
+    const replaceId = b.replace_assignment_id == null ? null : id(b.replace_assignment_id);
     if (end && end < start) throw error(400, "Конец периода раньше начала");
-    if (
-      !(
-        await rows("SELECT 1 FROM users WHERE id=$1 AND role='headman'", [
-          id(b.user_id),
-        ])
-      ).length
-    )
-      throw error(400, "Нужен пользователь с ролью старосты");
-    if (
-      !(
-        await rows(
-          "SELECT 1 FROM memberships WHERE user_id=$1 AND group_id=$2 AND starts_on<=$3::date AND (ends_on IS NULL OR ($4::date IS NOT NULL AND ends_on>=$4::date))",
-          [b.user_id, id(b.group_id), start, end],
-        )
-      ).length
-    )
-      throw error(400, "Назначение должно входить в период членства в группе");
-    return (
-      await rows(
+
+    return transaction(async (c) => {
+      const [group] = await rows("SELECT id FROM groups WHERE id=$1 FOR NO KEY UPDATE", [groupId], c);
+      if (!group) throw error(404, "Группа не найдена");
+      const [user] = await rows("SELECT id FROM users WHERE id=$1 AND role='headman'", [userId], c);
+      if (!user) throw error(400, "Нужен пользователь с ролью старосты");
+      const [membership] = await rows(
+        `SELECT 1 FROM memberships
+         WHERE user_id=$1 AND group_id=$2
+           AND daterange(starts_on, ends_on, '[]') @> daterange($3::date, $4::date, '[]')`,
+        [userId, groupId, start, end], c,
+      );
+      if (!membership) throw error(400, "Назначение должно входить в период членства в группе");
+
+      const [previous] = await rows(
+        `SELECT id, starts_on::text AS starts_on
+         FROM headman_assignments
+         WHERE group_id=$1 AND daterange(starts_on, ends_on, '[]') @> $2::date
+         FOR UPDATE`,
+        [groupId, start], c,
+      );
+      if ((previous?.id ?? null) !== replaceId) {
+        throw error(409, "Назначение изменилось или замена не подтверждена. Обновите список старост.");
+      }
+      if (previous?.starts_on === start) {
+        throw error(409, "Назначение уже начинается в этот день. Если оно ещё не вступило в силу, отмените его и назначьте нового старосту.");
+      }
+      const [later] = await rows(
+        `SELECT id FROM headman_assignments
+         WHERE group_id=$1 AND starts_on > $2::date
+           AND ($3::date IS NULL OR starts_on <= $3::date)
+         LIMIT 1`,
+        [groupId, start, end], c,
+      );
+      if (later) {
+        throw error(409, "Период пересекается с будущим назначением. Укажите дату окончания или отмените будущее назначение.");
+      }
+      if (previous) {
+        await c.query("UPDATE headman_assignments SET ends_on=$1::date - 1 WHERE id=$2", [start, previous.id]);
+      }
+      const [created] = await rows(
         "INSERT INTO headman_assignments(user_id,group_id,starts_on,ends_on) VALUES($1,$2,$3,$4) RETURNING *",
-        [b.user_id, b.group_id, start, end],
-      )
-    )[0];
+        [userId, groupId, start, end], c,
+      );
+      return created;
+    });
+  }
+  if (method === "DELETE" && (m = match(/^\/api\/headmen\/(\d+)$/))) {
+    admin(u);
+    const assignmentId = id(m[1]);
+    return transaction(async (c) => {
+      const [assignment] = await rows(
+        "SELECT group_id FROM headman_assignments WHERE id=$1", [assignmentId], c,
+      );
+      if (!assignment) throw error(404, "Назначение не найдено");
+      await c.query("SELECT id FROM groups WHERE id=$1 FOR NO KEY UPDATE", [assignment.group_id]);
+      const result = await c.query(
+        `DELETE FROM headman_assignments
+         WHERE id=$1 AND starts_on > (clock_timestamp() AT TIME ZONE 'Europe/Moscow')::date`,
+        [assignmentId],
+      );
+      if (!result.rowCount) throw error(409, "Отменить можно только будущее назначение");
+      return { ok: true };
+    });
   }
   if (method === "POST" && p === "/api/memberships/end") {
     admin(u);

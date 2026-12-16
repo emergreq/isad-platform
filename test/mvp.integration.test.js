@@ -245,6 +245,46 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    const assignments = await db.query('SELECT ends_on::text AS ends_on FROM headman_assignments WHERE user_id=$1',[user_id]);
    assert.deepEqual(assignments.rows,[{ends_on:'2030-02-15'}]);
   });
+  await t.test('coordinator confirms replacements and cancels future headman assignments', async () => {
+   const {id: groupId} = (await db.query("INSERT INTO groups(name) VALUES('Replacement test') RETURNING id")).rows[0];
+   const users = await db.query(
+    "INSERT INTO users(name,email,role,password_hash) VALUES ('Previous','previous@test.local','headman',$1),('Next','next@test.local','headman',$1) RETURNING id",
+    [hash],
+   );
+   const [previousId, nextId] = users.rows.map(row => row.id);
+   await db.query(
+    "INSERT INTO memberships(user_id, group_id, starts_on) VALUES($1,$3,'2020-01-01'),($2,$3,'2020-01-01')",
+    [previousId, nextId, groupId],
+   );
+   const assign = (userId, start, extra = {}) => request('coordinator','headmen','POST',{
+    user_id:userId, group_id:groupId, starts_on:start, ...extra,
+   });
+   const first = await assign(previousId, '2020-01-01');
+   assert.equal(first.status,200);
+   const id = first.data.id;
+   const cancel = (role, assignmentId) => request(role,'headmen/'+assignmentId,'DELETE');
+   assert.equal((await cancel('coordinator', id)).status,409);
+   assert.equal((await assign(nextId, '2099-10-01')).status,409);
+
+   const confirmed = {replace_assignment_id:id};
+   await db.query('ALTER TABLE headman_assignments ADD CONSTRAINT fixture_reject_new_headman CHECK (user_id <> '+nextId+')');
+   try {
+    assert.equal((await assign(nextId, '2099-10-01', confirmed)).status,400);
+    assert.equal((await db.query('SELECT ends_on FROM headman_assignments WHERE id=$1',[id])).rows[0].ends_on,null);
+   } finally {
+    await db.query('ALTER TABLE headman_assignments DROP CONSTRAINT fixture_reject_new_headman');
+   }
+
+   const replacement = await assign(nextId, '2099-10-01', { ...confirmed, ends_on:'2099-10-31' });
+   assert.equal(replacement.status,200);
+   assert.equal((await db.query('SELECT ends_on::text FROM headman_assignments WHERE id=$1',[id])).rows[0].ends_on,'2099-09-30');
+   assert.equal((await assign(previousId, '2099-10-01', {replace_assignment_id:replacement.data.id})).status,409);
+   assert.equal((await assign(previousId, '2099-09-01', confirmed)).status,409);
+   assert.equal((await cancel('student', replacement.data.id)).status,403);
+   assert.equal((await cancel('coordinator', replacement.data.id)).status,200);
+   const directory = await request('coordinator','directory');
+   assert.deepEqual(directory.data.headmen.filter(row=>row.group_id===groupId).map(row=>row.id),[id]);
+  });
   await t.test('joint groups share one set of materials, homework, roster and notifications',async()=>{
    assert.equal((await request('teacher2','offerings/1/groups','PUT',{groups:['A','B']})).status,404);
    assert.equal((await request('teacher','offerings/1/groups','PUT',{groups:['A','B']})).status,200);
