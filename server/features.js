@@ -264,10 +264,28 @@ export async function features(req, res, u) {
         [end, b.user_id, id(b.group_id), start],
       );
       if (!r.rowCount) throw error(404, "Членство не найдено");
-      await c.query(
-        "UPDATE headman_assignments SET ends_on=$1 WHERE user_id=$2 AND group_id=$3 AND starts_on<=$1 AND (ends_on IS NULL OR ends_on>$1)",
-        [end, b.user_id, b.group_id],
+      const uncovered = await rows(
+        `SELECT a.id, a.starts_on > $3::date AS future
+         FROM headman_assignments a
+         WHERE a.user_id = $1 AND a.group_id = $2
+           AND NOT EXISTS (
+             SELECT 1 FROM memberships m
+             WHERE m.user_id = a.user_id AND m.group_id = a.group_id
+               AND daterange(m.starts_on, m.ends_on, '[]')
+                   @> daterange(a.starts_on, a.ends_on, '[]')
+           )`,
+        [b.user_id, id(b.group_id), end],
+        c,
       );
+      if (uncovered.some((assignment) => assignment.future)) {
+        throw error(409, "Сначала отмените будущее назначение старосты в этой группе");
+      }
+      if (uncovered.length) {
+        await c.query(
+          "UPDATE headman_assignments SET ends_on=$1 WHERE id=ANY($2::int[])",
+          [end, uncovered.map((assignment) => assignment.id)],
+        );
+      }
       return r.rows[0];
     });
   }

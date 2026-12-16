@@ -221,6 +221,30 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal(schedule.subgroup,2);
    assert.deepEqual((await memberships()).rows,before);
   });
+  await t.test('headman assignments stay inside memberships when a term is shortened', async () => {
+   const {id: user_id} = (await db.query(
+    "INSERT INTO users(name,email,role,password_hash) VALUES('Head','period@test.local','headman',$1) RETURNING id",
+    [hash],
+   )).rows[0];
+   const {id: group_id} = (await db.query("INSERT INTO groups(name) VALUES('Headman period test') RETURNING id")).rows[0];
+   const starts_on = '2030-01-01';
+   await db.query('INSERT INTO memberships(user_id, group_id, starts_on) VALUES($1,$2,$3)', [user_id, group_id, starts_on]);
+   const add = (start, end) => db.query(
+    'INSERT INTO headman_assignments(user_id, group_id, starts_on, ends_on) VALUES($1,$2,$3,$4)',
+    [user_id, group_id, start, end],
+   );
+   await assert.rejects(add('2029-12-01', '2029-12-31'), {code:'23514'});
+   await add('2030-02-01', '2030-02-28');
+   await add('2030-03-01', null);
+   const finish = ends_on => request('coordinator','memberships/end','POST',{user_id,group_id,starts_on,ends_on});
+   assert.equal((await finish('2030-02-15')).status,409);
+   assert.equal((await db.query('SELECT ends_on FROM memberships WHERE user_id=$1',[user_id])).rows[0].ends_on,null);
+   await db.query("DELETE FROM headman_assignments WHERE user_id=$1 AND starts_on='2030-03-01'",[user_id]);
+   await assert.rejects(db.query("UPDATE memberships SET ends_on='2030-02-15' WHERE user_id=$1",[user_id]), {code:'23514'});
+   assert.equal((await finish('2030-02-15')).status,200);
+   const assignments = await db.query('SELECT ends_on::text AS ends_on FROM headman_assignments WHERE user_id=$1',[user_id]);
+   assert.deepEqual(assignments.rows,[{ends_on:'2030-02-15'}]);
+  });
   await t.test('joint groups share one set of materials, homework, roster and notifications',async()=>{
    assert.equal((await request('teacher2','offerings/1/groups','PUT',{groups:['A','B']})).status,404);
    assert.equal((await request('teacher','offerings/1/groups','PUT',{groups:['A','B']})).status,200);
