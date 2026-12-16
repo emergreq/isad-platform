@@ -484,18 +484,6 @@ export async function features(req, res, u) {
       return updated;
     });
   }
-  if (method === "DELETE" && (m = match(/^\/api\/homework\/(\d+)\/done$/))) {
-    const h = (
-      await rows("SELECT session_id FROM homework WHERE id=$1", [id(m[1])])
-    )[0];
-    if (!h) throw error(404, "ДЗ не найдено");
-    await session(u, h.session_id);
-    await pool.query(
-      "DELETE FROM homework_done WHERE homework_id=$1 AND user_id=$2",
-      [m[1], u.id],
-    );
-    return { ok: true };
-  }
   if (method === "GET" && (m = match(/^\/api\/sessions\/(\d+)\/roster$/))) {
     const s = await session(u, m[1], "write");
     const list = await roster(s,pool,u);

@@ -330,7 +330,7 @@ function App() {
   };
   const courses = [...new Map((data.offerings || []).map(x => [x.title, x])).values()];
   const railDeadlines = weeklyOverview?.deadlines || [];
-  const pending = (data.homework || []).filter(x => !x.done).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+  const pending = (data.homework || []).filter(x => x.access === "current" && !x.done).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
   const searchRows = query.trim() ? [
     ...menu.map(([id, title]) => ({ id: `page-${id}`, title, kind: "Раздел", page: id })),
     ...(data.materials || []).map(x => ({ id: `material-${x.id}`, title: x.title, detail: x.course, kind: "Материал", page: "materials", course: x.course })),

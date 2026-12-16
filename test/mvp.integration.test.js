@@ -507,6 +507,90 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await request('teacher',`offerings/${separate.id}/groups`,'PUT',{groups:['SeparateC','SeparateF']})).status,200);
    assert.deepEqual((await request('teacher',`offerings/${separate.id}/groups`)).data.selected,['SeparateC','SeparateF']);
   });
+  await t.test('transfer keeps past homework and grades visible without adding them to current points', async () => {
+   const {id: userId} = (await db.query(
+    "INSERT INTO users(name,email,role,password_hash) VALUES('Transfer','transfer@test.local','student',$1) RETURNING id",
+    [hash],
+   )).rows[0];
+   const [oldGroup, newGroup] = (await db.query(
+    "INSERT INTO groups(name) VALUES('Transfer A'),('Transfer B') RETURNING id",
+   )).rows.map(row => row.id);
+   const {today, yesterday} = (await db.query(
+    'SELECT msk_today()::text AS today, (msk_today()-1)::text AS yesterday',
+   )).rows[0];
+   await db.query("INSERT INTO memberships(user_id, group_id, starts_on) VALUES($1,$2,'2020-01-01')", [userId, oldGroup]);
+   const [oldOffering, newOffering, sharedOffering] = (await db.query(
+    "INSERT INTO offerings(course_id,teacher_id,group_id,semester) VALUES (1,2,$1,'transfer'),(1,5,$2,'transfer'),(2,2,$1,'transfer') RETURNING id",
+    [oldGroup, newGroup],
+   )).rows.map(row => row.id);
+   await db.query('INSERT INTO offering_groups(offering_id, group_id) VALUES($1,$2)', [sharedOffering, newGroup]);
+   async function homework(offeringId, delta, title) {
+    const {id: sessionId} = (await db.query(
+     "INSERT INTO sessions(offering_id,title,starts_at) VALUES($1,$2,((msk_today()+$3::int)+time '12:00') AT TIME ZONE 'Europe/Moscow') RETURNING id",
+     [offeringId, title, delta],
+    )).rows[0];
+    const {id: homeworkId} = (await db.query(
+     "INSERT INTO homework(session_id,title,description,due_at) VALUES($1,$2,'Task',now()+interval '10 days') RETURNING id",
+     [sessionId, title],
+    )).rows[0];
+    const {id: assessmentId} = (await db.query('SELECT id FROM assessments WHERE homework_id=$1',[homeworkId])).rows[0];
+    await db.query('UPDATE assessments SET max_points=10 WHERE id=$1',[assessmentId]);
+    return { homeworkId, assessmentId };
+   }
+
+   const past = await homework(oldOffering, -2, 'Past work');
+   const later = await homework(oldOffering, 1, 'Future old work');
+   const next = await homework(newOffering, -2, 'Work issued before transfer');
+   const shared = await homework(sharedOffering, -2, 'Shared work');
+   const login = await fetch(base+'login', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({email:'transfer@test.local',password:'integration-pass'}),
+   });
+   assert.equal(login.status,200);
+   cookies.transfer = login.headers.get('set-cookie').split(';')[0];
+   const submit = item => request('transfer','assessments/'+item.assessmentId+'/submit','POST',{answer:'Student answer'});
+   const mark = (item, method) => request('transfer','homework/'+item.homeworkId+'/done',method);
+   assert.equal((await submit(past)).status,200);
+   assert.equal((await submit(shared)).status,200);
+   assert.equal((await mark(past,'POST')).status,200);
+   assert.equal((await request('teacher','assessments/'+shared.assessmentId+'/results','POST',{
+    rows:[{student_id:userId, decision:'accepted', points:8, version:1}],
+   })).status,200);
+
+   assert.equal((await request('coordinator','memberships/end','POST',{
+    user_id:userId, group_id:oldGroup, starts_on:'2020-01-01', ends_on:yesterday,
+   })).status,200);
+   assert.equal((await request('coordinator','memberships','POST',{
+    user_id:userId, group_id:newGroup, starts_on:today,
+   })).status,200);
+   assert.equal((await submit(past)).status,404);
+   assert.equal((await mark(past,'DELETE')).status,404);
+   assert.equal((await mark(past,'POST')).status,404);
+   assert.equal((await mark(next,'POST')).status,200);
+   assert.equal((await mark(next,'DELETE')).status,200);
+   assert.equal((await submit(next)).status,200);
+
+   assert.equal((await request('teacher','assessments/'+past.assessmentId+'/results','POST',{
+    rows:[{student_id:userId, decision:'accepted', points:7, grade:4, version:1}],
+   })).status,200);
+   const assessments = await request('transfer','assessments');
+   assert.equal(assessments.status,200);
+   const byId = new Map(assessments.data.map(a=>[a.id,a]));
+   assert.equal(byId.get(past.assessmentId).access,'history');
+   assert.equal(byId.get(past.assessmentId).result.answer,'Student answer');
+   assert.equal(Number(byId.get(past.assessmentId).result.points),7);
+   assert.equal(byId.get(past.assessmentId).offering_points,null);
+   assert.equal(byId.has(later.assessmentId),false);
+   assert.equal(byId.get(next.assessmentId).access,'current');
+   assert.deepEqual(byId.get(next.assessmentId).offering_points,{points:null,maximum:null});
+   assert.equal(byId.get(shared.assessmentId).access,'current');
+   assert.deepEqual(byId.get(shared.assessmentId).offering_points,{points:8,maximum:10});
+   const {data: homeworkRows} = await request('transfer','homework');
+   assert.equal(homeworkRows.find(h=>h.id===past.homeworkId).done,true);
+   assert.equal(homeworkRows.find(h=>h.id===past.homeworkId).access,'history');
+   assert.equal(homeworkRows.find(h=>h.id===next.homeworkId).done,false);
+  });
   await t.test('portal deadlines still work when assistant service is stopped',async()=>{
    children[0].kill('SIGTERM');await new Promise(r=>children[0].once('exit',r));
    assert.equal((await request('student','study-overview')).status,200);assert.equal((await request('student','assistant/search','POST',{query:'ключ'})).status,503);assert.equal((await request('student','library')).status,200);
