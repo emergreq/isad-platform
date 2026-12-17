@@ -1,6 +1,7 @@
 import { mkdir,writeFile,readFile,unlink } from 'node:fs/promises';
 import {join,resolve,extname} from 'node:path';
 import {randomUUID,createHash,createHmac} from 'node:crypto';
+import {assistantRequestId,logAssistant} from './assistant-telemetry.js';
 import { pool,transaction } from './db.js';
 import {fail,number,text,json,offering,readAccess,notify,webUrl} from './mvp-utils.js';
 const root=resolve(process.env.FILES_DIR||'work/uploads');
@@ -113,11 +114,12 @@ export async function libraryRoutes(req,res,u){
   const bytes=await readFile(resolved);res.setHeader('Content-Type',f.mime);res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Disposition',`${f.mime==='application/pdf'?'inline':'attachment'}; filename="file${extname(f.storage_name)}"; filename*=UTF-8''${encodeURIComponent(f.original_name)}`);res.end(bytes);return {ok:true};
  }
  if(req.method==='POST'&&p==='/api/assistant/search'){
-  const b=await json(req);const query=text(b.query,1500);const args=[u.id,u.role];let filter='';
+  const started=Date.now();
+  const b=await json(req);const query=text(b.query,1500),requestId=assistantRequestId(b.request_id);const args=[u.id,u.role];let filter='';
   if(b.course_id){args.push(number(b.course_id));filter+=` AND o.course_id=$${args.length}`;}
   if(b.material_id){args.push(number(b.material_id));filter+=` AND m.id=$${args.length}`;}
   const allowed=(await pool.query(`SELECT f.id FROM stored_files f JOIN materials m ON m.id=f.material_id JOIN offerings o ON o.id=m.offering_id WHERE m.published AND NOT f.archived AND f.status='ready' AND ${readAccess}${filter}`,args)).rows.map(x=>x.id);
-  try{return await assistantCall('/internal/search',{owner_id:String(u.id),query,explain:b.explain===true,allowed_files:allowed,conversation_id:b.conversation_id||null},b.explain===true?120000:30000);}catch(e){throw fail(503,e.message||'Поиск временно недоступен');}
+  try{return await assistantCall('/internal/search',{request_id:requestId,owner_id:String(u.id),query,explain:b.explain===true,allowed_files:allowed,conversation_id:b.conversation_id||null},b.explain===true?120000:30000);}catch{logAssistant(requestId,'search_gateway',started,{status:'unavailable'});throw fail(503,'Поиск временно недоступен');}
  }
  return undefined;
 }

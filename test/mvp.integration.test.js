@@ -22,7 +22,7 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
   const hash=await hashPassword('integration-pass');
   for(const [name,role] of [['student','student'],['teacher','teacher'],['other','student'],['coordinator','coordinator'],['teacher2','teacher']])await db.query('INSERT INTO users(name,email,role,password_hash) VALUES($1,$2,$3,$4)',[name,name+'@test.local',role,hash]);
   await db.query("INSERT INTO groups(name) VALUES('A'),('B');INSERT INTO memberships(user_id,group_id,starts_on) VALUES(1,1,'2020-01-01'),(3,2,'2020-01-01');INSERT INTO courses(title) VALUES('Базы данных'),('Другой предмет');INSERT INTO offerings(course_id,teacher_id,group_id,semester) VALUES(1,2,1,'test'),(2,5,2,'test');");
-  const env={ASSISTANT_DATABASE_URL:aiUrl.href,ASSISTANT_SHARED_SECRET:'isolated-mvp-test-secret-123456789',MODEL_API_KEY:'',FILES_DIR:files};
+  const env={ASSISTANT_DATABASE_URL:aiUrl.href,ASSISTANT_SHARED_SECRET:'isolated-mvp-test-secret-123456789',LLM_PROVIDER:'disabled',MODEL_API_KEY:'disabled',MODEL_NAME:'test-failing-model',MODEL_BASE_URL:'https://127.0.0.1:1/v1/',FILES_DIR:files};
   await start('assistant/server.js',env,'Assistant service ready');
   await start('server/index.js',{...env,DATABASE_URL:portalUrl.href,PORT:'3298',ASSISTANT_URL:'http://127.0.0.1:3001'},'API listening');
   const base='http://127.0.0.1:3298/api/';const cookies={};
@@ -83,6 +83,11 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await fetch(base+'files/'+file,{headers:{cookie:cookies.other}})).status,404);assert.equal((await fetch(base+'files/'+file,{headers:{cookie:cookies.student}})).status,200);
    const search=await request('student','assistant/search','POST',{query:'внешний ключ'});assert.equal(search.status,200);assert.equal(search.data.mode,'search');assert.ok(search.data.sources.length);assert.equal(Number(search.data.sources[0].page),1);
    const ownCourse=await request('student','assistant/search','POST',{query:'внешний ключ',course_id:1});assert.equal(ownCourse.status,200);assert.ok(ownCourse.data.sources.length);
+   const fallback=await request('student','assistant/search','POST',{query:'внешний ключ',course_id:1,explain:true});
+   assert.equal(fallback.status,200);
+   assert.equal(fallback.data.mode,'search');
+   assert.equal(fallback.data.model_fallback,true);
+   assert.ok(fallback.data.sources.length);
    const differentCourse=await request('student','assistant/search','POST',{query:'внешний ключ',course_id:2});assert.equal(differentCourse.status,200);assert.equal(differentCourse.data.sources.length,0);
    for(const query of ['объясни мне пожалуйста что такое внешний ключ','внешнй клюич','внешн']){
     const found=await request('student','assistant/search','POST',{query});assert.equal(found.status,200);assert.ok(found.data.sources.length,query);assert.ok(found.data.sources.every(s=>!('content' in s)));assert.equal(new Set(found.data.sources.map(s=>s.portal_file_id+':'+s.page)).size,found.data.sources.length);
