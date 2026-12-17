@@ -17,7 +17,7 @@ import Schedule from "./StudySchedule.jsx";
 import ProjectInterests from "./ProjectInterests.jsx";
 import {StudentDebts} from "./RetakeDays.jsx";
 import DebtManager from "./DebtManager.jsx";
-import CourseworkPanel from "./CourseworkPanel.jsx";
+import CourseworkPanel, {CourseworkForm} from "./CourseworkPanel.jsx";
 import Journal from "./AttendanceJournal.jsx";
 import CourseRequirements,{assessmentNames} from "./CourseRequirements.jsx";
 import TeacherManagement from "./TeacherManagement.jsx";
@@ -100,7 +100,7 @@ function Form({ title, fields, onSubmit, submit = "Сохранить", onClose 
                   k,
                   fields.find((f) => f.name === k)?.type === "datetime-local" &&
                   v
-                    ? new Date(v).toISOString()
+                    ? new Date(fields.find((f) => f.name === k)?.moscowTime ? v + ":00+03:00" : v).toISOString()
                     : v,
                 ]),
               ),
@@ -219,6 +219,7 @@ function App() {
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false),
     [editor, setEditor] = useState(null),
+    [courseworkDraft, setCourseworkDraft] = useState(null),
     [query, setQuery] = useState(""),
     [materialCourse, setMaterialCourse] = useState("");
   const [studyWeek,setStudyWeek]=useState(()=>weekRange().from);
@@ -324,6 +325,43 @@ function App() {
     offeringOptions = offerings.map((o) =>
       option(o.id, `${o.title} · ${teachingGroupLabel(o)}`),
     );
+  function openHomeworkForm(draft = {}) {
+    if (!staff) return;
+    const allowed = offerings.filter((offering) => draft.fromChat
+      ? !draft.courseId || String(offering.course_id) === draft.courseId
+      : matchesSubject({offering_id:offering.id,course:offering.title},subjectFilter,offerings));
+    const sessions = (data.sessions || []).filter((session) =>
+      allowed.some((offering) => offering.id === session.offering_id));
+    edit("Новое домашнее задание", [
+      {name:"session_id",label:"Занятие",options:sessions.map((session) =>
+        option(session.id, `${session.title} · ${date(session.starts_at)}`))},
+      field("title", "Название"),
+      field("description", "Описание", "textarea"),
+      draft.fromChat
+        ? {...field("due_at", "Срок (МСК)", "datetime-local", draft.date ? draft.date + "T23:59" : ""), moscowTime:true}
+        : field("due_at", "Срок", "datetime-local"),
+    ], "homework");
+  }
+  function openAnnouncementForm(draft) {
+    const options = offeringOptions.filter((entry) => offerings.some((offering) =>
+      offering.id === entry.value && (!draft.courseId || String(offering.course_id) === draft.courseId)));
+    setEditor({
+      title: "Анонс занятия",
+      submit: "Опубликовать",
+      fields: [
+        {name:"offering_id",label:"Предмет и группа",options},
+        field("title", "Название"),
+        field("event_date", "Дата", "date", draft.date),
+        {...field("time", "Время (МСК)", "time"), required:false},
+        {...field("url", "Ссылка на занятие (HTTPS)", "url", draft.url), required:false},
+        {...field("description", "Объявление", "textarea"), required:false},
+      ],
+      onSubmit: ({time, event_date, ...values}) => mutate("calendar-events", {
+        ...values, kind:"announcement", event_date,
+        starts_at:time ? event_date + "T" + time + ":00+03:00" : null,
+      }),
+    });
+  }
   const navigate = (id) => {
     if(id==='assistant'){setAssistantOpen(true);return;}
     location.hash=id; setPage(id); setRequirements(null); setEditor(null); setError(""); setQuery(""); setMaterialCourse("");
@@ -549,28 +587,7 @@ function App() {
               newHomework={staff && (
               <button
                 className="primary"
-                onClick={() =>
-                  edit(
-                    "Новое домашнее задание",
-                    [
-                      {
-                        name: "session_id",
-                        label: "Занятие",
-                        options: (data.sessions || [])
-                          .filter((s) =>
-                            offerings.some((o) => o.id === s.offering_id && matchesSubject({offering_id:o.id,course:o.title},subjectFilter,offerings)),
-                          )
-                          .map((s) =>
-                            option(s.id, `${s.title} · ${date(s.starts_at)}`),
-                          ),
-                      },
-                      field("title", "Название"),
-                      field("description", "Описание", "textarea"),
-                      field("due_at", "Срок", "datetime-local"),
-                    ],
-                    "homework",
-                  )
-                }
+                onClick={() => openHomeworkForm()}
               >
                 + Задание
               </button>
@@ -866,7 +883,16 @@ function App() {
 
         {page==='assistant'&&!assistantOpen&&<button className="primary" onClick={()=>setAssistantOpen(true)}>Открыть помощника</button>}
       </main>
-      <FloatingAssistant key={me.id} open={assistantOpen} onOpen={()=>setAssistantOpen(true)} onClose={()=>setAssistantOpen(false)} me={me} offerings={data.offerings||[]} call={assistantCall}/>
+      <FloatingAssistant key={me.id} open={assistantOpen} onOpen={()=>setAssistantOpen(true)} onClose={()=>setAssistantOpen(false)} me={me} offerings={data.offerings||[]} call={assistantCall} onAction={(draft)=>{
+        if(!staff)return;
+        if(draft.type==='newCoursework')setCourseworkDraft(draft);
+        else if(draft.type==='newAnnouncement')openAnnouncementForm(draft);
+        else if(draft.type==='newHomework')openHomeworkForm({...draft,fromChat:true});
+      }}/>
+      {staff&&courseworkDraft&&<CourseworkForm
+        offerings={offerings.filter(o=>!courseworkDraft.courseId||String(o.course_id)===courseworkDraft.courseId)}
+        api={api} onChanged={load} onClose={()=>setCourseworkDraft(null)} draft={courseworkDraft}
+      />}
       <section className="study-rail" aria-label="Дедлайны и быстрые переходы">
         <div className="rail-heading"><span className="rail-symbol"><Icon name="sparkle" size={21}/></span><div><strong>Твой учебный ритм</strong></div></div>
         <div className="rail-section-head"><h2>Сроки недели</h2><span>{railDeadlines.length}</span></div>

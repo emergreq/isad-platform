@@ -28,8 +28,8 @@ export async function indexFile(file,material){
 }
 export async function saveFile(bytes,filename,owner,materialId=null,purpose=materialId==null?'personal':'library'){
  const status=purpose==='schedule'?'reference':'pending';
- const ext=extname(filename).toLowerCase();const types={'.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.sql':'text/plain','.dbml':'text/plain','.yml':'text/plain','.yaml':'text/plain','.txt':'text/plain','.md':'text/plain','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
- if(!types[ext])throw fail(400,'Поддерживаются PDF, DOCX, SQL, DBML, YAML, TXT, MD и XLSX');
+ const ext=extname(filename).toLowerCase();const types={'.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.py':'text/plain','.sql':'text/plain','.dbml':'text/plain','.yml':'text/plain','.yaml':'text/plain','.txt':'text/plain','.md':'text/plain','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+ if(!types[ext])throw fail(400,'Поддерживаются PDF, DOCX, PY, SQL, DBML, YAML, TXT, MD и XLSX');
  if(!bytes.length||bytes.length>25*1024*1024)throw fail(413,'Размер файла: от 1 байта до 25 МБ');
  if(ext==='.pdf'&&bytes.subarray(0,5).toString()!=='%PDF-')throw fail(400,'Некорректный PDF');
  if(['.xlsx','.docx'].includes(ext)&&bytes.subarray(0,2).toString()!=='PK')throw fail(400,'Некорректный XLSX');
