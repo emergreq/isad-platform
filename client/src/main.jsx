@@ -235,11 +235,11 @@ function App() {
   const searchRef = useRef(null);
   const [routeKey,setRouteKey]=useState(location.hash);
   useDeepFocus(data.projects,routeKey);
-  const scheduleWeek=useRef(null);scheduleWeek.current=data.schedule?.week_from;
+  const scheduleDate=useRef(null);scheduleDate.current=data.schedule?.as_of;
   const latestNotification=useRef('');latestNotification.current=String(data.notifications?.[0]?.id||'');
   useEffect(()=>{
     if(!me)return;let stopped=false;
-    const refresh=async()=>{if(document.hidden)return;try{const previousLatest=latestNotification.current;const notifications=await api('notifications');if(!stopped)setData(d=>({...d,notifications}));const day=new Date(Date.now()+3*3600000);const monday=new Date(Date.UTC(day.getUTCFullYear(),day.getUTCMonth(),day.getUTCDate()-((day.getUTCDay()||7)-1))).toISOString().slice(0,10);if((scheduleWeek.current&&scheduleWeek.current!==monday)||String(notifications[0]?.id||'')!==previousLatest){const [schedule,coursework,debts,retakes,registrations]=await Promise.all([api('schedule'),api('coursework'),api('debts'),api('retakes'),api('registrations')]);if(!stopped)setData(d=>({...d,schedule,coursework,debts,retakes,registrations}));}}catch{}};
+    const refresh=async()=>{if(document.hidden)return;try{const previousLatest=latestNotification.current;const notifications=await api('notifications');if(!stopped)setData(d=>({...d,notifications}));const today=moscowDay(Date.now());if((scheduleDate.current&&scheduleDate.current!==today)||String(notifications[0]?.id||'')!==previousLatest){const [schedule,coursework,debts,retakes,registrations]=await Promise.all([api('schedule'),api('coursework'),api('debts'),api('retakes'),api('registrations')]);if(!stopped)setData(d=>({...d,schedule,coursework,debts,retakes,registrations}));}}catch{}};
     const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);
     return()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[me?.id]);

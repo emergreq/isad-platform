@@ -33,3 +33,18 @@ test('joint group is one teaching selection even when only a secondary group has
  assert.equal(teacherScheduleEntries(source,offerings,{week:'upper'}).length,2);
  assert.equal(teachingGroupLabel(offerings[1]),'C');
 });
+
+test('a change for one subgroup does not hide another subgroup lesson at the same time', () => {
+ const entry = {key:'one',group:'A',subgroup:1,week:'upper',day:'Четверг',title:'Базы данных',time:'09:00 — 10:30',room:'101'};
+ const source = {
+  entries:[entry,{...entry,key:'two',subgroup:2,room:'102'}],
+  announcements:[{
+   key:'cancel-one',kind:'session',group_name:'A',schedule_audience:[{group:'A',subgroup:1}],
+   course:'Базы данных',date:'2026-11-05',starts_at:'2026-11-05T09:00:00+03:00',status:'cancelled',
+  }],
+ };
+ const options = {date:'2026-11-05',group:'A',week:'upper'};
+ assert.equal(todayClasses(source,{...options,subgroup:1})[0].cancelled,true);
+ const unaffected = todayClasses(source,{...options,subgroup:2});
+ assert.deepEqual(unaffected.map(item=>item.room),['102']);
+});

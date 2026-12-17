@@ -1,3 +1,5 @@
+import { publishSchedule } from "./schedule-reconciliation.js";
+import { activeSchedule } from "./schedule-publications.js";
 import { captureMaterialVersion } from "./material-versions.js";
 import ExcelJS from "exceljs";
 import {instant,notify} from './mvp-utils.js';
@@ -447,22 +449,21 @@ export async function features(req, res, u) {
   }
   if (method === "POST" && p === "/api/sessions") {
     const b = await json(req);
-    await offering(u, b.offering_id);
-    return (
-      await rows(
+    return transaction(async (c) => {
+      await c.query("SELECT pg_advisory_xact_lock_shared(882416)");
+      const o = await offering(u, b.offering_id, c);
+      const [created] = await rows(
         "INSERT INTO sessions(offering_id,title,starts_at,room) VALUES($1,$2,$3,$4) RETURNING *",
-        [
-          b.offering_id,
-          text(b.title, 200),
-          date(b.starts_at),
-          String(b.room || "").slice(0, 200),
-        ],
-      )
-    )[0];
+        [o.id, text(b.title, 200), date(b.starts_at), String(b.room || "").slice(0, 200)],
+        c,
+      );
+      return created;
+    });
   }
   if (method === "PATCH" && (m = match(/^\/api\/sessions\/(\d+)$/))) {
     const b = await json(req);
     return transaction(async (c) => {
+      await c.query("SELECT pg_advisory_xact_lock_shared(882416)");
       await c.query("SELECT id FROM sessions WHERE id=$1 FOR UPDATE", [
         id(m[1]),
       ]);
@@ -858,12 +859,7 @@ export async function features(req, res, u) {
     });
   }
   if (method === "GET" && p === "/api/schedule") {
-    const s = (
-      await rows(
-        "SELECT id,entries,source_url,published_at FROM schedule_imports WHERE published_at IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 1",
-      )
-    )[0];
-    return s || { entries: [], source_url: SOURCE_URL, published_at: null };
+    return await activeSchedule() || { entries: [], source_url: SOURCE_URL, published_at: null };
   }
   if (method === "POST" && p === "/api/schedule/preview") {
     admin(u);
@@ -883,26 +879,7 @@ export async function features(req, res, u) {
   }
   if (method === "POST" && (m = match(/^\/api\/schedule\/(\d+)\/publish$/))) {
     admin(u);
-    return transaction(async (c) => {
-      await c.query("SELECT pg_advisory_xact_lock(882416)");
-      const s = (
-        await rows("SELECT * FROM schedule_imports WHERE id=$1", [id(m[1])], c)
-      )[0];
-      if (!s) throw error(404, "Предпросмотр не найден");
-      const existing = (
-        await rows(
-          "SELECT id FROM schedule_imports WHERE checksum=$1 AND published_at IS NOT NULL",
-          [s.checksum],
-          c,
-        )
-      )[0];
-      if (existing) return { id: existing.id, unchanged: true };
-      await c.query(
-        "UPDATE schedule_imports SET published_at=now() WHERE id=$1",
-        [s.id],
-      );
-      return { id: s.id, ok: true };
-    });
+    return publishSchedule(id(m[1]), u.id, await json(req));
   }
   if (
     method === "GET" &&

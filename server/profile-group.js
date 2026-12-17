@@ -1,9 +1,10 @@
+import {activeSchedule} from './schedule-publications.js';
 import {pool} from './db.js';
 import {fail,json} from './mvp-utils.js';
 
 export async function groupOptions(c=pool){
  const known=(await c.query("SELECT id,name FROM groups WHERE name NOT IN ('ИСАД-101','ИСАД-102') ORDER BY name")).rows;
- const snapshot=(await c.query('SELECT entries FROM schedule_imports WHERE published_at IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 1')).rows[0];
+ const snapshot = await activeSchedule(c);
  const options=new Map(known.map(g=>[g.name,g]));
  for(const entry of snapshot?.entries||[]){if(!options.has(entry.group))options.set(entry.group,{id:null,name:entry.group});}
  return [...options.values()].sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}));

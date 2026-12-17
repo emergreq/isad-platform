@@ -1,13 +1,15 @@
+import {moscowDay} from './today-schedule.js';
 import FormDialog from './FormDialog.jsx';
 import React,{useEffect,useState} from 'react';
 import {scheduleDays,weekdays} from './study-view.js';
 import {teachingGroupNames,teachingGroupLabel,teacherScheduleEntries} from './teaching-groups.js';
-import {courseKey} from '../../server/schedule-links.js';
+import {courseKey,includesScheduleAudience,scheduleAudienceLabel} from '../../server/schedule-links.js';
 import {calendarWeek} from '../../server/schedule-calendar.js';
 
 async function previewSchedule(){const r=await fetch('/api/schedule/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const result=await r.json();if(!r.ok)throw Error(result.error);return result;}
 
 export default function StudySchedule({source,coordinator,mutate,offerings=[],teacher=false}){
+ const [review,setReview]=useState(null), [decisions,setDecisions]=useState({});
  const [adding,setAdding]=useState(false),[moving,setMoving]=useState(null);
  const [course,setCourse]=useState('2 курс'),[group,setGroup]=useState(''),[sub,setSub]=useState(String(source?.subgroup||1)),[week,setWeek]=useState(()=>localStorage.getItem('isad.schedule.week')||'upper'),[preview,setPreview]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{setSub(String(source?.subgroup||1));},[source?.subgroup]);
@@ -21,7 +23,7 @@ export default function StudySchedule({source,coordinator,mutate,offerings=[],te
  const groupLabel=teacher?(selectedOffering?teachingGroupLabel(selectedOffering):'Группа не назначена'):selected;
  const rows=teacher?teacherScheduleEntries(source,offerings,{offeringId:selected,week}):entries.filter(x=>(personal||x.sheet===activeCourse)&&x.group===selected&&String(x.subgroup)===sub&&x.week===week);
  const days=scheduleDays(rows).filter(d=>d.entries.length);
- const notices=(source?.announcements||[]).filter(x=>['announcement','consultation'].includes(x.kind)||x.rescheduled_at||x.status==='cancelled').filter(x=>teacher?selectedOffering&&(x.offering_id?String(x.offering_id)===selected:courseKey(x.course)===courseKey(selectedOffering.title)&&(x.group_names||[x.group_name]).some(g=>teachingGroupNames(selectedOffering).includes(g))):(x.group_names||[x.group_name]).includes(selected));
+ const notices=(source?.announcements||[]).filter(x=>['announcement','consultation'].includes(x.kind)||x.rescheduled_at||x.status==='cancelled').filter(x=>teacher?selectedOffering&&(x.offering_id?String(x.offering_id)===selected:courseKey(x.course)===courseKey(selectedOffering.title)&&(x.group_names||[x.group_name]).some(g=>teachingGroupNames(selectedOffering).includes(g))):(x.group_names||[x.group_name]).includes(selected)&&includesScheduleAudience(x.schedule_audience,selected,sub));
  const owned=teacher?(selectedOffering?[selectedOffering]:[]):offerings.filter(o=>(o.group_names||[o.group_name]).includes(selected));
  const date=value=>new Date(value+'T12:00:00+03:00').toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long'});
  const stamp=value=>new Date(value).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
@@ -32,11 +34,80 @@ export default function StudySchedule({source,coordinator,mutate,offerings=[],te
   setError('');setAdding({offering_id:entry.editable_offering_id,title:entry.title,date,time:entry.time.split(' — ')[0],url:entry.meeting_url||''});
  }
  async function saveAnnouncement(e){e.preventDefault();setBusy(true);setError('');try{const b=Object.fromEntries(new FormData(e.currentTarget));b.kind='announcement';b.starts_at=b.time?`${b.event_date}T${b.time}:00+03:00`:null;delete b.time;await mutate('calendar-events',b);setAdding(false);}catch(e){setError(e.message);}finally{setBusy(false);}}
+ function resetReview() {
+  setReview(null);
+  setDecisions({});
+ }
+ async function publishSchedule(event) {
+  event.preventDefault();
+  const effectiveFrom = new FormData(event.currentTarget).get('effective_from');
+  const path = 'schedule/'+preview.id+'/publish';
+  setBusy(true);
+  setError('');
+  try {
+   if (!review) {
+    const response = await fetch('/api/'+path, {
+     method:'POST',
+     headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({effective_from:effectiveFrom,review:true}),
+    });
+    const checked = await response.json();
+    if (!response.ok) throw Error(checked.error);
+    if (checked.unchanged) {
+     setPreview(null);
+    } else {
+     setReview(checked);
+    }
+   } else {
+    await mutate(path,{effective_from:effectiveFrom,review_token:review.review_token,decisions});
+    setPreview(null);
+    resetReview();
+   }
+  } catch (error) {
+   setError(error.message);
+   if (review) resetReview();
+  } finally {
+   setBusy(false);
+  }
+ }
  return <section className="study-schedule">
-  <div className="section-head schedule-tools">{coordinator&&<button className="primary" disabled={busy} onClick={async()=>{setBusy(true);try{setPreview(await previewSchedule());setError('');}catch(e){setError(e.message);}finally{setBusy(false);}}}>{busy?'Проверяем…':'Проверить обновление'}</button>}</div>
+  <div className="section-head schedule-tools">{coordinator&&<button className="primary" disabled={busy} onClick={async()=>{setBusy(true);try{resetReview();setPreview(await previewSchedule());setError('');}catch(e){setError(e.message);}finally{setBusy(false);}}}>{busy?'Проверяем…':'Проверить обновление'}</button>}</div>
   {groups.length<=1&&groupLabel&&<div className="schedule-summary"><span className="schedule-group">{groupLabel}</span></div>}
   {error&&<p className="error" role="alert">{error}</p>}
-  {preview&&<FormDialog onClose={()=>setPreview(null)} busy={busy} label="Обновление расписания"><div className="form-panel"><h3>Новая версия расписания</h3><p>{preview.entries.length} записей · {preview.groups.join(', ')}</p><button className="primary" disabled={busy} onClick={async()=>{setBusy(true);try{await mutate(`schedule/${preview.id}/publish`);setPreview(null);}catch(e){setError(e.message);}finally{setBusy(false);}}}>Опубликовать</button><button className="link" onClick={()=>setPreview(null)}>Закрыть</button></div>{error&&<p className="error" role="alert">{error}</p>}</FormDialog>}
+  {preview && <FormDialog onClose={() => setPreview(null)} busy={busy} label="Обновление расписания">
+   <form className="form-panel" onSubmit={publishSchedule}>
+    <h3>Новая версия расписания</h3>
+    <p>{preview.entries.length} записей · {preview.groups.join(', ')}</p>
+    <label>Действует с
+     <input type="date" name="effective_from" min={moscowDay(Date.now())} defaultValue={moscowDay(Date.now())} onChange={resetReview} disabled={busy} required />
+    </label>
+    {review && (review.conflicts.length ? <>
+     <h4>Занятия, требующие решения</h4>
+     {review.conflicts.map(conflict => <label key={conflict.id}>
+      <strong>{conflict.title} · {conflict.group_names.join(', ')}</strong>
+      <span>{stamp(conflict.starts_at)}{conflict.room ? ' · '+conflict.room : ''}</span>
+      {(conflict.has_homework || conflict.has_attendance || conflict.cancelled) && <small>
+       {[conflict.has_homework && 'Есть ДЗ',conflict.has_attendance && 'Есть отметки',
+         conflict.cancelled && 'Занятие отменено'].filter(Boolean).join(' · ')}
+      </small>}
+      <select value={decisions[conflict.id] || ''} disabled={busy} required
+       onChange={event => setDecisions({...decisions,[conflict.id]:event.target.value})}>
+       <option value="">Выберите действие</option>
+       <option value="keep">Оставить как отдельное занятие</option>
+       {conflict.candidates.map(slot => <option key={slot.slot_key} value={slot.slot_key}>
+        Сопоставить с парой {stamp(slot.starts_at)}{slot.room ? ' · '+slot.room : ''}
+        {slot.schedule_audience?.length ? ' · '+scheduleAudienceLabel(slot.schedule_audience) : ''}
+       </option>)}
+      </select>
+     </label>)}
+    </> : <p>Расхождений с созданными занятиями нет.</p>)}
+    {error && <p className="error" role="alert">{error}</p>}
+    <div className="toolbar">
+     <button className="primary" disabled={busy}>{review ? 'Опубликовать' : 'Проверить занятия'}</button>
+     <button type="button" className="link" onClick={() => setPreview(null)}>Закрыть</button>
+    </div>
+   </form>
+  </FormDialog>}
   <div className="filters schedule-filters">
    {!personal&&!teacher&&<label>Курс<select value={activeCourse} onChange={e=>{setCourse(e.target.value);setGroup('');}}>{courses.map(c=><option key={c}>{c}</option>)}</select></label>}
    {groups.length>1&&<label>Группа<select value={selected} onChange={e=>setGroup(e.target.value)}>{groups.map(g=><option key={g} value={g}>{teacher?teachingGroupLabel(offerings.find(o=>String(o.id)===g)):g}</option>)}</select></label>}

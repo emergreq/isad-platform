@@ -1,3 +1,4 @@
+import {publishSchedule} from '../server/schedule-reconciliation.js';
 import {loadPrivateData} from '../server/private-data.js';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -65,7 +66,18 @@ let sf=(await pool.query("SELECT * FROM stored_files WHERE purpose='schedule' AN
 if(!sf){sf=await saveFile(scheduleBytes,"Расписание ИСАД 2-4 26''.xlsx",context.admin,null,'schedule');}
 let entries=[];
 for(const sheet of SHEETS){const result=parseSchedule(await readFile(root+'/'+sheet.name+'.csv','utf8'),sheet);entries.push(...result.entries);}
-if(!(await pool.query('SELECT 1 FROM schedule_imports WHERE checksum=$1 AND published_at IS NOT NULL',[checksum])).rowCount)await pool.query('INSERT INTO schedule_imports(checksum,entries,source_url,created_by,published_at) VALUES($1,$2,$3,$4,now())',[checksum,JSON.stringify(entries),'/api/files/'+sf.id,context.admin]);
+if (!(await pool.query('SELECT 1 FROM schedule_imports WHERE checksum=$1 AND published_at IS NOT NULL',[checksum])).rowCount) {
+ const [preview] = (await pool.query(
+  "INSERT INTO schedule_imports(checksum,entries,source_url,created_by) VALUES($1,$2,$3,$4) RETURNING id",
+  [checksum,JSON.stringify(entries),'/api/files/'+sf.id,context.admin],
+ )).rows;
+ try {
+  await publishSchedule(preview.id,context.admin,{});
+ } catch (error) {
+  if (error.status !== 409) throw error;
+  throw Error('Расписание импортировано как предпросмотр №'+preview.id+'. '+error.message);
+ }
+}
 await pool.query("INSERT INTO import_batches(key,detail) VALUES('course-pack-20261104',$1) ON CONFLICT(key) DO UPDATE SET detail=EXCLUDED.detail",[JSON.stringify({materials:count,schedule_entries:entries.length,group:'БИВТ-25-6-1'})]);
 console.log('Complete:',count,'materials;',entries.length,'timetable entries. Source SQL files were not executed.');
 await pool.end();

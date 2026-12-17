@@ -9,11 +9,17 @@ test('calendar alternates from the confirmed Monday in both directions',()=>{
  assert.equal(calendarWeek('2026-12-14',config),'lower');assert.equal(calendarWeek('2026-12-06',config),'lower');assert.equal(calendarWeek('2026-12-24',config),'upper');
  assert.equal(calendarWeek('2026-12-11',null),null);
 });
-test('timetable becomes dated slots once per joint lesson and only for its subject',()=>{
- const entries=[row,{...row,subgroup:2},{...row,group:'B',time:'11:00 — 12:30'},{...row,title:'Физика'},{...row,week:'lower',day:'Пятница'}];
+test('dated slots preserve distinct groups and subgroups and merge identical shared lessons',()=>{
+ const entries=[row,{...row,subgroup:2,room:'102'},{...row,group:'B',time:'11:00 — 12:30'},
+  {...row,group:'B'},{...row,title:'Физика'},{...row,week:'lower',day:'Пятница'}];
  const slots=scheduledJournalSlots(entries,offering,'2026-12',config);
- assert.deepEqual(slots.map(s=>s.starts_at),['2026-12-04T09:00:00+03:00','2026-12-10T09:00:00+03:00','2026-12-18T09:00:00+03:00','2026-12-24T09:00:00+03:00']);
- assert.deepEqual(slots[0].group_names,['A','B']);assert.equal(new Set(slots.map(s=>s.slot_key)).size,4);
+ const sameDay=slots.filter(slot=>slot.starts_at.startsWith('2026-12-10'));
+ assert.deepEqual(sameDay.map(s=>[s.starts_at.slice(11,16),s.room,s.group_names]),[
+  ['09:00','101',['A','B']],['09:00','102',['A']],['11:00','101',['B']],
+ ]);
+ assert.deepEqual(sameDay[0].schedule_audience,[{group:'A',subgroup:1},{group:'B',subgroup:1}]);
+ assert.deepEqual(sameDay[1].schedule_audience,[{group:'A',subgroup:2}]);
+ assert.equal(new Set(slots.map(s=>s.slot_key)).size,slots.length);
  assert.equal(scheduledJournalSlots(entries,offering,'2026-12',null).length,0);
  assert.throws(()=>scheduledJournalSlots(entries,offering,'2026-13',config));
 });

@@ -1,9 +1,10 @@
+import {activeSchedule} from './schedule-publications.js';
 import {tasksForSession} from '../client/src/session-tasks.js';
 import {weekRange} from '../client/src/study-week.js';
 import {pool,transaction} from './db.js';
 import {libraryRoutes} from './library.js';
 import {setProfileSubgroup} from './profile-group.js';
-import {attachMeetingLinks,courseKey,projectJointSchedule} from './schedule-links.js';
+import {attachMeetingLinks,courseKey,projectJointSchedule,includesScheduleAudience} from './schedule-links.js';
 import {reschedule} from './reschedule.js';
 import {jointGroups} from './joint-groups.js';
 import {courseworkRoute} from './coursework.js';
@@ -45,7 +46,7 @@ export async function mvp(req,res,u){
  }
  if(method==='POST'&&p==='/api/profile/subgroup')return setProfileSubgroup(req,u);
  if(method==='GET'&&p==='/api/schedule'){
-  const latest=(await rows('SELECT id,entries,source_url,published_at FROM schedule_imports WHERE published_at IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 1'))[0];
+  const latest = await activeSchedule();
   const personal=['student','headman','curator'].includes(u.role);
   const groups=u.role==='curator'?await rows('SELECT g.id,g.name FROM groups g JOIN group_curators gc ON gc.group_id=g.id WHERE gc.curator_id=$1 ORDER BY g.name',[u.id]):personal?await rows("SELECT g.id,g.name FROM groups g JOIN memberships m ON m.group_id=g.id WHERE m.user_id=$1 AND m.starts_on<=(now() AT TIME ZONE 'Europe/Moscow')::date AND (m.ends_on IS NULL OR m.ends_on>=(now() AT TIME ZONE 'Europe/Moscow')::date) ORDER BY m.starts_on DESC,g.id",[u.id]):[];
   const profile=(await rows('SELECT subgroup FROM user_profiles WHERE user_id=$1',[u.id]))[0];
@@ -61,11 +62,11 @@ export async function mvp(req,res,u){
   for(const s of moves)if(!announcements.some(n=>n.source_type==='session'&&n.source_id===s.id))announcements.push({...s,source_type:'session',source_id:s.id,key:'session:'+s.id,kind:'session',date:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow'}).format(new Date(s.original_starts_at)),status:s.cancelled?'cancelled':'published'});
   const enriched=attachMeetingLinks(visible,links).map(entry=>{
    const editable=owned.find(o=>o.group_name===entry.group&&courseKey(o.course)===courseKey(entry.title));
-   const moved=moves.find(s=>(s.group_names||[s.group_name]).includes(entry.group)&&courseKey(s.course)===courseKey(entry.title)&&new Date(s.original_starts_at).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',weekday:'long'}).toLowerCase()===entry.day.toLowerCase()&&new Date(s.original_starts_at).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})===entry.time.split(' — ')[0]);
+   const moved=moves.find(s=>(s.group_names||[s.group_name]).includes(entry.group)&&includesScheduleAudience(s.schedule_audience,entry.group,entry.subgroup)&&courseKey(s.course)===courseKey(entry.title)&&new Date(s.original_starts_at).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',weekday:'long'}).toLowerCase()===entry.day.toLowerCase()&&new Date(s.original_starts_at).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})===entry.time.split(' — ')[0]);
    return {...entry,editable_offering_id:editable?.id||null,reschedule:moved?{session_id:moved.id,original_starts_at:moved.original_starts_at,starts_at:moved.starts_at,reason:moved.reschedule_reason}:null};
   });
   const file=(await rows("SELECT id,original_name FROM stored_files WHERE purpose='schedule' ORDER BY created_at DESC LIMIT 1"))[0];
-  return {...latest,entries:enriched,announcements,week_from:weekFrom,week_to:weekTo,calendar:await scheduleCalendarConfig(),personal,groups,subgroup:profile?.subgroup||1,source_file:file?{url:'/api/files/'+file.id,name:file.original_name}:null};
+  return {...latest,entries:enriched,announcements,week_from:weekFrom,week_to:weekTo,calendar:await scheduleCalendarConfig(),as_of:today(),personal,groups,subgroup:profile?.subgroup||1,source_file:file?{url:'/api/files/'+file.id,name:file.original_name}:null};
  }
  if(method==='GET'&&p==='/api/meeting-links')return rows(`SELECT ml.*,c.title course,g.name group_name,offering_group_names(o.id) group_names FROM meeting_links ml JOIN offerings o ON o.id=ml.offering_id JOIN courses c ON c.id=o.course_id JOIN groups g ON offering_has_group(o.id,g.id) WHERE ${readAccess} ORDER BY c.title,ml.weekday`,[u.id,u.role]);
  if(method==='POST'&&p==='/api/meeting-links'){const b=await json(req),o=await offering(u,b.offering_id,true),weekday=Number(b.weekday);if(!Number.isInteger(weekday)||weekday<0||weekday>7)throw fail(400,'Выберите день');await pool.query('INSERT INTO meeting_links(offering_id,weekday,url,provider) VALUES($1,$2,$3,$4) ON CONFLICT(offering_id,weekday) DO UPDATE SET url=EXCLUDED.url,provider=EXCLUDED.provider',[o.id,weekday,webUrl(b.url,false),String(b.provider||'').slice(0,100)]);return {ok:true};}

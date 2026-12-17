@@ -6,11 +6,27 @@ export function projectJointSchedule(entries,joints){
   const source=entries.filter(e=>e.group===joint.primary_group&&courseKey(e.title)===courseKey(joint.course));
   if(!source.length)continue;
   for(const group of joint.group_names){if(group===joint.primary_group)continue;
-   result=result.filter(e=>!(e.group===group&&courseKey(e.title)===courseKey(joint.course)));
+   if(result.some(e=>e.group===group&&courseKey(e.title)===courseKey(joint.course)))continue;
    result.push(...source.map(e=>({...e,key:`${e.key}:joint:${joint.id}:${group}`,group,joint:true})));
   }
  }
  return result;
+}
+
+export function includesScheduleAudience(audience, group, subgroup) {
+ return !audience || audience.some(item => item.group === group &&
+  (subgroup == null || item.subgroup == null || String(item.subgroup) === String(subgroup)));
+}
+
+export function scheduleAudienceLabel(audience) {
+ const groups = new Map();
+ for (const {group,subgroup} of audience || []) {
+  if (!groups.has(group)) groups.set(group, []);
+  if (subgroup != null) groups.get(group).push(subgroup);
+ }
+ return [...groups].map(([group,subgroups]) => subgroups.length
+  ? group + ' · ' + subgroups.join(', ') + ' п/г'
+  : group).join(' / ');
 }
 
 export function attachMeetingLinks(entries,links){

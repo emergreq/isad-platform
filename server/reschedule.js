@@ -15,6 +15,7 @@ export async function reschedule(req,u){
  if(!b.session_id&&Date.parse(original)===Date.parse(target))throw fail(400,'Выберите новую дату или время');
  return transaction(async c=>{
   const o=await offering(u,b.offering_id,true,c);
+  await c.query('SELECT pg_advisory_xact_lock_shared(882416)');
   await c.query('SELECT pg_advisory_xact_lock(90211,$1::integer)',[o.id]);
   let s;
   if(b.session_id){s=(await c.query('SELECT * FROM sessions WHERE id=$1 AND offering_id=$2 FOR UPDATE',[number(b.session_id),o.id])).rows[0];if(!s)throw fail(404,'Занятие не найдено');}

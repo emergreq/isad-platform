@@ -489,7 +489,7 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    const body={month:'2026-12',slot_key:slots[0].slot_key};
    assert.equal((await request('teacher','offerings/1/journal-calendar/open','POST',{...body,slot_key:'forged'})).status,409);
    const opened=await Promise.all([request('teacher','offerings/1/journal-calendar/open','POST',body),request('teacher','offerings/1/journal-calendar/open','POST',body)]);
-   assert.ok(opened.every(r=>r.status===200));assert.equal(opened[0].data.id,opened[1].data.id);const sid=opened[0].data.id;
+   assert.ok(opened.every(r=>r.status===200),JSON.stringify(opened)+output);assert.equal(opened[0].data.id,opened[1].data.id);const sid=opened[0].data.id;
    assert.equal((await db.query('SELECT count(*)::int n FROM sessions WHERE offering_id=1')).rows[0].n,before+1);
    const roster=await request('teacher',`sessions/${sid}/roster`);const studentId=roster.data.students[0].id;
    assert.ok(roster.data.students.every(s=>Array.isArray(s.group_names)));
@@ -627,6 +627,125 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal(homeworkRows.find(h=>h.id===past.homeworkId).done,true);
    assert.equal(homeworkRows.find(h=>h.id===past.homeworkId).access,'history');
    assert.equal(homeworkRows.find(h=>h.id===next.homeworkId).done,false);
+  });
+  await t.test('future timetable publication changes only dates from its effective start', async () => {
+   const current = (await request('student','schedule')).data.id;
+   const entry = {
+    group:'A', subgroup:1, day:'Четверг', title:'Базы данных (Практические)',
+    time:'13:00 — 14:30', room:'Future room',
+   };
+   const entries = [{...entry,week:'upper'},{...entry,week:'lower'}];
+   const {id} = (await db.query(
+    "INSERT INTO schedule_imports(checksum,entries,source_url,created_by) VALUES('future-version',$1,'https://example.org',4) RETURNING id",
+    [JSON.stringify(entries)],
+   )).rows[0];
+   const publish = date => request('coordinator','schedule/'+id+'/publish','POST',{effective_from:date});
+   assert.equal((await publish('2000-01-01')).status,400);
+   const published = await publish('2099-12-15');
+   assert.equal(published.status,200);
+   assert.equal(published.data.effective_from,'2099-12-15');
+   assert.equal((await publish('2099-12-15')).data.unchanged,true);
+   assert.equal((await publish('2099-12-16')).status,409);
+   assert.equal((await request('student','schedule')).data.id,current);
+
+   const journal = await request('teacher','offerings/1/journal-calendar?month=2099-12');
+   assert.equal(journal.status,200);
+   const slots = journal.data.classes.filter(item=>item.scheduled);
+   const before = slots.filter(item=>item.starts_at.slice(0,10)<'2099-12-15');
+   const after = slots.filter(item=>item.starts_at.slice(0,10)>='2099-12-15');
+   assert.ok(before.length > 0 && after.length > 0);
+   assert.ok(before.every(item=>item.room==='101'));
+   assert.ok(after.every(item=>item.room==='Future room'));
+   const archived = await request('teacher','offerings/1/journal-calendar/open','POST',{month:'2099-12',slot_key:before[0].slot_key});
+   assert.equal(archived.status,200);
+   assert.equal(archived.data.room,'101');
+   const upcoming = await request('teacher','offerings/1/journal-calendar/open','POST',{month:'2099-12',slot_key:after[0].slot_key});
+   assert.equal(upcoming.status,200);
+   assert.equal(upcoming.data.room,'Future room');
+  });
+  await t.test('publishing a changed timetable reconciles saved sessions without losing homework', async () => {
+   const month = '2099-12';
+   const before = await request('teacher','offerings/1/journal-calendar?month='+month);
+   const saved = before.data.classes.find(item=>!item.scheduled && item.room==='Future room');
+   assert.ok(saved);
+   const {id: homeworkId} = (await db.query(
+    "INSERT INTO homework(session_id,title,description,due_at) VALUES($1,'Keep homework','Example','2100-01-01') RETURNING id",
+    [saved.id],
+   )).rows[0];
+   const manual = await request('teacher','sessions','POST',{
+    offering_id:1, title:'Внеплановая пара', starts_at:'2099-12-17T19:00:00+03:00',
+   });
+   assert.equal(manual.status,200);
+
+   const entries = ['upper','lower'].map(week=>({
+    group:'A', subgroup:1, day:'Четверг', title:'Базы данных (Практические)',
+    time:'15:00 — 16:30', room:'New room', week,
+   }));
+   const {id} = (await db.query(
+    "INSERT INTO schedule_imports(checksum,entries,source_url,created_by) VALUES('timetable-conflict',$1,'https://example.org',4) RETURNING id",
+    [JSON.stringify(entries)],
+   )).rows[0];
+   const path = 'schedule/'+id+'/publish';
+   const date = {effective_from:'2099-12-15'};
+   const publish = body => request('coordinator',path,'POST',{...date,...body});
+
+   assert.equal((await publish({})).status,409);
+   const check = await publish({review:true});
+   assert.equal(check.status,200);
+   assert.deepEqual(check.data.conflicts.map(row=>row.id),[saved.id]);
+   const [conflict] = check.data.conflicts;
+   assert.equal(conflict.has_homework,true);
+   const target = conflict.candidates.find(item=>item.room==='New room');
+   assert.ok(target);
+   const decisions = {[saved.id]:target.slot_key};
+   assert.equal((await publish({review_token:'stale',decisions})).status,409);
+   assert.equal((await publish({review_token:check.data.review_token,decisions:{}})).status,400);
+   assert.equal((await db.query('SELECT published_at FROM schedule_imports WHERE id=$1',[id])).rows[0].published_at,null);
+
+   assert.equal((await publish({review_token:check.data.review_token,decisions})).status,200);
+   const after = await request('teacher','offerings/1/journal-calendar?month='+month);
+   assert.equal(after.status,200);
+   const moved = after.data.classes.find(item=>item.id===saved.id);
+   assert.equal(moved.room,'New room');
+   assert.equal(Date.parse(moved.starts_at),Date.parse(target.starts_at));
+   assert.equal(moved.schedule_slot_key,target.slot_key);
+   assert.equal(after.data.classes.filter(item=>item.slot_key===target.slot_key||item.schedule_slot_key===target.slot_key).length,1);
+   assert.equal(after.data.classes.find(item=>item.id===manual.data.id).title,'Внеплановая пара');
+   assert.equal((await db.query('SELECT session_id FROM homework WHERE id=$1',[homeworkId])).rows[0].session_id,saved.id);
+  });
+  await t.test('two subgroups at the same hour open two independent journals',async()=>{
+   const baseEntry = {
+    group:'A', week:'upper', day:'Четверг', title:'Базы данных (Практические)', time:'09:00 — 10:30',
+   };
+   const entries = [
+    {...baseEntry,subgroup:1,room:'Hall 1'},
+    {...baseEntry,subgroup:2,room:'Hall 2'},
+    {...baseEntry,group:'B',subgroup:1,room:'Hall 1'},
+   ];
+   await db.query(
+    `INSERT INTO schedule_imports(checksum,entries,source_url,created_by,published_at,effective_from)
+     VALUES('separate-journals',$1,'https://example.org',4,now(),'2098-12-01')`,[JSON.stringify(entries)],
+   );
+   const month = '2098-12';
+   const path = 'offerings/1/journal-calendar';
+   const calendar = await request('teacher',path+'?month='+month);
+   assert.equal(calendar.status,200);
+   const slots = calendar.data.classes.filter(s=>s.scheduled);
+   const sameHour = slots.filter(s=>s.starts_at===slots[0].starts_at);
+   assert.equal(sameHour.length,2);
+   assert.deepEqual(sameHour.map(s=>s.schedule_audience),[
+    [{group:'A',subgroup:1},{group:'B',subgroup:1}],
+    [{group:'A',subgroup:2}],
+   ]);
+   const open = slot => request('teacher',path+'/open','POST',{month,slot_key:slot.slot_key});
+   const created = await Promise.all(sameHour.map(open));
+   assert.ok(created.every(r=>r.status===200));
+   assert.notEqual(created[0].data.id,created[1].data.id);
+   assert.equal((await open(sameHour[0])).data.id,created[0].data.id);
+   const reopened = await request('teacher',path+'?month='+month);
+   const sameDate = reopened.data.classes.filter(s=>Date.parse(s.starts_at)===Date.parse(slots[0].starts_at));
+   assert.deepEqual(sameDate.map(s=>s.room).sort(),['Hall 1','Hall 2']);
+   assert.ok(sameDate.every(s=>!s.scheduled && s.schedule_audience.length));
   });
   await t.test('portal deadlines still work when assistant service is stopped',async()=>{
    children[0].kill('SIGTERM');await new Promise(r=>children[0].once('exit',r));

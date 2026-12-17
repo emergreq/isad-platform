@@ -1,14 +1,25 @@
+import {schedulePeriods} from './schedule-publications.js';
 import {pool,transaction} from './db.js';
 import {fail,number,json,day,offering} from './mvp-utils.js';
-import {calendarMonthRange,scheduledJournalSlots,mergeJournalCalendar} from './schedule-calendar.js';
+import {calendarMonthRange,scheduledJournalSlots,mergeJournalCalendar,matchJournalSlot} from './schedule-calendar.js';
 
 export async function scheduleCalendarConfig(c=pool){return (await c.query('SELECT anchor_monday::text,anchor_week FROM schedule_calendar_config WHERE id')).rows[0]||null;}
 const monthRange=month=>{try{return calendarMonthRange(month);}catch{throw fail(400,'Некорректный месяц');}};
-async function getSlots(c,o,month){
- const config=await scheduleCalendarConfig(c);
- const latest=(await c.query('SELECT entries FROM schedule_imports WHERE published_at IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 1')).rows[0];
- const groups=(await c.query('SELECT offering_group_names($1) names',[o.id])).rows[0].names;
- return {config,slots:scheduledJournalSlots(latest?.entries||[],{...o,group_names:groups},month,config)};
+async function getSlots(client, offering, month) {
+ const config = await scheduleCalendarConfig(client);
+ if (!config) return {config, slots:[]};
+ const {from, to} = calendarMonthRange(month);
+ const periods = await schedulePeriods(client, from, to);
+ const [{names:groups}] = (await client.query('SELECT offering_group_names($1) names',[offering.id])).rows;
+ const slots = periods.flatMap((period, index) => {
+  const nextStart = periods[index+1]?.effective_from;
+  return scheduledJournalSlots(period.entries, {...offering, group_names:groups}, month, config)
+   .filter(slot => {
+    const date = slot.starts_at.slice(0,10);
+    return (!period.effective_from || date >= period.effective_from) && (!nextStart || date < nextStart);
+   });
+ });
+ return {config, slots};
 }
 export async function journalCalendar(req,u){
  const url=new URL(req.url,'http://localhost'),path=url.pathname;
@@ -36,6 +47,7 @@ export async function journalCalendar(req,u){
  const b=await json(req);monthRange(b.month);
  if(typeof b.slot_key!=='string'||b.slot_key.length>2000)throw fail(400,'Выберите занятие из расписания');
  return transaction(async c=>{
+  await c.query('SELECT pg_advisory_xact_lock_shared(882416)');
   await c.query('SELECT pg_advisory_xact_lock(90211,$1::integer)',[oid]);
   await c.query('SELECT id FROM offerings WHERE id=$1 FOR UPDATE',[oid]);
   const o=await offering(u,oid,true,c);
@@ -43,9 +55,20 @@ export async function journalCalendar(req,u){
   const {slots}=await getSlots(c,o,b.month),slot=slots.find(s=>s.slot_key===b.slot_key);
   if(!slot)throw fail(409,'Расписание изменилось. Обновите календарь');
   const existing=(await c.query('SELECT * FROM sessions WHERE offering_id=$1 AND (starts_at=$2::timestamptz OR original_starts_at=$2::timestamptz) ORDER BY id FOR UPDATE',[oid,slot.starts_at])).rows;
-  if(existing.length>1)throw fail(409,'На это время уже сохранено несколько занятий. Выберите нужный журнал');
-  if(existing[0])return existing[0];
-  const created=(await c.query('INSERT INTO sessions(offering_id,title,starts_at,room,schedule_slot_key) VALUES($1,$2,$3,$4,$5) RETURNING *',[oid,slot.title,slot.starts_at,slot.room,slot.slot_key])).rows[0];
+  const compatible = existing.filter(session => matchJournalSlot(session, slots)?.slot_key === slot.slot_key);
+  if (compatible.length > 1) throw fail(409,'Найдено несколько подходящих журналов. Выберите сохранённое занятие.');
+  if (compatible.length === 1) {
+   const [bound] = (await c.query(
+    'UPDATE sessions SET schedule_slot_key=$2,schedule_audience=$3 WHERE id=$1 RETURNING *',
+    [compatible[0].id, slot.slot_key, JSON.stringify(slot.schedule_audience)],
+   )).rows;
+   return bound;
+  }
+  const [created] = (await c.query(
+   `INSERT INTO sessions(offering_id,title,starts_at,room,schedule_slot_key,schedule_audience)
+    VALUES($1,$2,$3,$4,$5,$6) RETURNING *`,
+   [oid,slot.title,slot.starts_at,slot.room,slot.slot_key,JSON.stringify(slot.schedule_audience)],
+  )).rows;
   await c.query("INSERT INTO audit_events(actor_id,object_type,object_id,action,detail) VALUES($1,'session',$2,'open_scheduled_journal',$3)",[u.id,created.id,JSON.stringify({slot_key:slot.slot_key})]);
   return created;
  });
