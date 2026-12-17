@@ -791,14 +791,23 @@ export async function features(req, res, u) {
       return x;
     });
   }
-  if((method==='POST'&&p==='/api/contacts')||(method==='PATCH'&&(m=match(/^\/api\/contacts\/(\d+)$/)))){
-    admin(u);const b=await json(req),telegram=String(b.telegram||'').trim().replace(/^@/,''),email=String(b.email||'').trim();
-    if(telegram&&!/^[a-zA-Z0-9_]{5,32}$/.test(telegram))throw error(400,'Проверьте Telegram: нужен ник без ссылки');
-    if(email&&(email.length>200||!/^\S+@\S+\.\S+$/.test(email)))throw error(400,'Проверьте почту');
-    if(!email&&!telegram)throw error(400,'Укажите почту или Telegram');
-    const values=[text(b.name,150),text(b.position,200),email,telegram];
-    if(method==='POST')return (await rows('INSERT INTO contacts(name,position,email,telegram) VALUES($1,$2,$3,$4) RETURNING *',values))[0];
-    const updated=(await rows('UPDATE contacts SET name=$1,position=$2,email=$3,telegram=$4,verified_at=CURRENT_DATE WHERE id=$5 RETURNING *',[...values,id(m[1])]))[0];if(!updated)throw error(404,'Контакт не найден');return updated;
+  if(method==='POST'&&p==='/api/contacts'){
+    if(!['teacher','coordinator','headman'].includes(u.role))throw error(403,'Недостаточно прав');
+    const b=await json(req),source=b.source==='profile'?'profile':'manual';
+    const email=String(source==='profile'?u.email:(b.email||u.email)||'').trim(),telegram=String(b.telegram||'').trim().replace(/^@/,''),phone=String(b.phone||'').trim();
+    if(telegram&&!/^[a-zA-Z0-9_]{5,32}$/.test(telegram))throw error(400,'Проверьте Telegram');
+    if(email&&(email.length>200||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw error(400,'Проверьте почту');
+    if(phone.length>32)throw error(400,'Проверьте телефон');
+    if(source==='manual'&&!email&&!telegram&&!phone)throw error(400,'Укажите способ связи');
+    const name=source==='profile'?u.name:text(b.name||u.name,150),position=String(b.position||'').slice(0,200);
+    return (await rows('INSERT INTO contacts(name,position,email,telegram,user_id,phone) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[name,position,email,telegram,source==='profile'?u.id:null,phone]))[0];
+  }
+  if(method==='PATCH'&&(m=match(/^\/api\/contacts\/(\d+)$/))){
+    admin(u);const b=await json(req),telegram=String(b.telegram||'').trim().replace(/^@/,''),email=String(b.email||'').trim(),phone=String(b.phone||'').trim();
+    if(telegram&&!/^[a-zA-Z0-9_]{5,32}$/.test(telegram))throw error(400,'Проверьте Telegram');
+    if(email&&(email.length>200||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw error(400,'Проверьте почту');
+    if(phone.length>32)throw error(400,'Проверьте телефон');
+    const x=(await rows('UPDATE contacts SET name=$1,position=$2,email=$3,telegram=$4,phone=$5,verified_at=CURRENT_DATE WHERE id=$6 AND user_id IS NULL RETURNING *',[text(b.name,150),String(b.position||'').slice(0,200),email,telegram,phone,id(m[1])]))[0];if(!x)throw error(404,'Ручной контакт не найден');return x;
   }
   if (
     method === "POST" &&

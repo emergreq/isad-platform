@@ -136,6 +136,7 @@ function Form({ title, fields, onSubmit, submit = "Сохранить", onClose 
                 <textarea
                   required={f.required !== false}
                   value={values[f.name]}
+                  placeholder={f.placeholder || ""}
                   onChange={(e) =>
                     setValues({ ...values, [f.name]: e.target.value })
                   }
@@ -143,6 +144,7 @@ function Form({ title, fields, onSubmit, submit = "Сохранить", onClose 
               ) : (
                 <input
                   type={f.type || "text"}
+                  placeholder={f.placeholder || ""}
                   min={f.type === "number" ? 1 : undefined}
                   required={f.required !== false}
                   value={values[f.name]}
@@ -685,24 +687,16 @@ function App() {
         )}
         {page === "contacts" && (
           <>
-            {coordinator && (
-              <button
-                className="primary"
-                onClick={() =>
-                  edit(
-                    "Добавить контакт",
-                    [
-                      field("name", "Имя"),
-                      field("position", "Ответственность"),
-                      {...field("email", "Рабочая почта", "email"),required:false},
-                      {...field("telegram", "Telegram (@username)"),required:false},
-                    ],
-                    "contacts",
-                  )
-                }
-              >
-                + Контакт
-              </button>
+            {["teacher","coordinator","headman"].includes(me.role) && (
+              <div className="section-head" style={{justifyContent:"flex-end"}}>
+                <button aria-label="Добавить контакт" title="Добавить контакт" className="primary contact-add" onClick={() => edit("Добавить контакт",[
+                  {...field("name","ФИО"),placeholder:me.name||"",required:false},
+                  field("position","Должность"),
+                  {...field("phone","Телефон","tel"),required:false},
+                  {...field("email","Email","email"),placeholder:me.email||"",required:false},
+                  {...field("telegram","Telegram (@username)"),required:false},
+                ],"contacts")}>+</button>
+              </div>
             )}
             <List
               rows={data.contacts}
