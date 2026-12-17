@@ -1,3 +1,4 @@
+import { captureMaterialVersion } from "./material-versions.js";
 import ExcelJS from "exceljs";
 import {instant,notify} from './mvp-utils.js';
 import {moveSession} from './reschedule.js';
@@ -796,10 +797,7 @@ export async function features(req, res, u) {
           c,
         )
       )[0];
-      await c.query(
-        "INSERT INTO material_history(material_id,version,title,url,changed_by) VALUES($1,$2,$3,$4,$5)",
-        [x.id, x.version, x.title, x.url, u.id],
-      );
+      await captureMaterialVersion(c, x.id, u.id);
       return x;
     });
   }
@@ -815,10 +813,7 @@ export async function features(req, res, u) {
       )[0];
       if (!old) throw error(404, "Материал не найден");
       await offering(u, old.offering_id, c);
-      await c.query(
-        "INSERT INTO material_history(material_id,version,title,url,changed_by) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
-        [old.id, old.version, old.title, old.url, u.id],
-      );
+      await captureMaterialVersion(c, old.id, u.id);
       const x = (
         await rows(
           "UPDATE materials SET title=$1,url=$2,version=version+1,updated_at=now() WHERE id=$3 RETURNING *",
@@ -826,10 +821,7 @@ export async function features(req, res, u) {
           c,
         )
       )[0];
-      await c.query(
-        "INSERT INTO material_history(material_id,version,title,url,changed_by) VALUES($1,$2,$3,$4,$5)",
-        [x.id, x.version, x.title, x.url, u.id],
-      );
+      await captureMaterialVersion(c, x.id, u.id);
       return x;
     });
   }
@@ -1060,14 +1052,24 @@ export async function features(req, res, u) {
   if (method === "GET" && (m = match(/^\/api\/materials\/(\d+)\/history$/))) {
     const a = (
       await rows(
-        "SELECT m.id FROM materials m JOIN offerings o ON o.id=m.offering_id WHERE m.id=$1 AND ($3='coordinator' OR o.teacher_id=$2 OR EXISTS(SELECT 1 FROM memberships x WHERE offering_has_group(o.id,x.group_id) AND x.user_id=$2 AND x.starts_on<=CURRENT_DATE AND (x.ends_on IS NULL OR x.ends_on>=CURRENT_DATE)))",
+        "SELECT m.id FROM materials m JOIN offerings o ON o.id=m.offering_id WHERE m.id=$1 AND (($3='coordinator' OR o.teacher_id=$2) OR (m.published AND EXISTS(SELECT 1 FROM memberships x WHERE offering_has_group(o.id,x.group_id) AND x.user_id=$2 AND x.starts_on<=CURRENT_DATE AND (x.ends_on IS NULL OR x.ends_on>=CURRENT_DATE))))",
         [id(m[1]), u.id, u.role],
       )
     )[0];
     if (!a) throw error(404, "Материал не найден");
     return rows(
-      "SELECT h.*,u.name actor FROM material_history h JOIN users u ON u.id=h.changed_by WHERE material_id=$1 ORDER BY version DESC",
-      [m[1]],
+      `SELECT h.id,h.material_id,h.version,h.title,h.url,h.changed_by,h.created_at,
+              u.name AS actor,h.snapshot,
+              CASE WHEN h.snapshot IS NOT NULL THEN COALESCE((
+                SELECT json_agg(json_build_object('id', f.id, 'name', f.original_name) ORDER BY f.created_at, f.id)
+                FROM material_version_files vf JOIN stored_files f ON f.id=vf.file_id
+                WHERE vf.material_history_id=h.id
+              ), '[]'::json) END AS files
+       FROM material_history h JOIN users u ON u.id=h.changed_by
+       JOIN materials m ON m.id=h.material_id JOIN offerings o ON o.id=m.offering_id
+       WHERE h.material_id=$1 AND ($3='coordinator' OR o.teacher_id=$2 OR h.snapshot->>'published'='true')
+       ORDER BY h.version DESC`,
+      [m[1],u.id,u.role],
     );
   }
   return NO_ROUTE;

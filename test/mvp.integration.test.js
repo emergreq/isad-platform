@@ -448,6 +448,27 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await request('teacher',`library/${mid}/files/${f.id}`,'DELETE',{})).status,200);
    assert.equal((await request('student','library')).data.find(m=>m.id===mid).files.length,0);assert.equal((await fetch(base+'files/'+f.id,{headers:{cookie:cookies.student}})).status,404);
    assert.ok(!(await request('student','assistant/search','POST',{query:'Уникальная проверка приложения'})).data.sources.some(x=>x.portal_file_id===f.id));
+   const readHistory = async () => {
+    const response = await request('teacher', 'materials/'+mid+'/history');
+    assert.equal(response.status,200);
+    return response.data;
+   };
+   const versions = await readHistory();
+   assert.deepEqual(versions.map(v=>[v.version,v.snapshot.description,v.files.map(file=>file.id)]), [
+    [4,'Новое условие',[]],
+    [3,'Новое условие',[f.id]],
+    [2,'Новое условие',[]],
+    [1,'Условие',[]],
+   ]);
+   assert.equal(versions[1].snapshot.topic,'Ключи');
+   assert.equal((await request('teacher2','materials/'+mid+'/history')).status,404);
+   const reupload = () => fetch(base+endpoint,{method:'POST',headers:{cookie:cookies.teacher},body:'Уникальная проверка приложения пятого занятия'});
+   assert.equal((await (await reupload()).json()).id,f.id);
+   assert.equal((await (await reupload()).json()).id,f.id);
+   const restored = await readHistory();
+   assert.equal(restored[0].version,5);
+   assert.deepEqual(restored[0].files.map(file=>file.id),[f.id]);
+   assert.deepEqual(restored[1].files,[]);
    const protectedFile=(await db.query('SELECT cw.requirements_file_id,f.material_id FROM coursework cw JOIN stored_files f ON f.id=cw.requirements_file_id LIMIT 1')).rows[0];
    assert.equal((await request('teacher',`library/${protectedFile.material_id}/files/${protectedFile.requirements_file_id}`,'DELETE',{})).status,409);
    assert.ok((await db.query('SELECT 1 FROM material_history WHERE material_id=$1',[mid])).rowCount);assert.equal((await db.query("SELECT count(*)::int n FROM audit_events WHERE object_type='material' AND object_id=$1",[mid])).rows[0].n,2);

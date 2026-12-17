@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {pool,transaction} from '../server/db.js';
 import {hashPassword} from '../server/security.js';
 import {parseSchedule,SHEETS} from '../server/schedule.js';
-import {saveFile,assistantCall} from '../server/library.js';
+import {saveFile,saveMaterialUpload,assistantCall} from '../server/library.js';
 const root=process.env.IMPORT_DIR||'work/course-import';
 const manifest=JSON.parse(await readFile(root+'/manifest.json','utf8'));
 const privateData=loadPrivateData({required:true});
@@ -45,9 +45,17 @@ const context=await transaction(async c=>{
 let count=0;
 for(const item of manifest){
  const key='course-pack-20261104:'+item.file;
- const material=(await pool.query(`INSERT INTO materials(offering_id,title,url,kind,topic,author,lesson_no,source_date,import_key) VALUES($1,$2,'',$3,$4,$5,$6,$7,$8) ON CONFLICT(import_key) DO UPDATE SET topic=EXCLUDED.topic RETURNING *`,[context.offers[item.course],item.title,item.kind,item.topic,item.author,item.lesson_no,item.source_date,key])).rows[0];
- const bytes=await readFile(root+'/files/'+item.file);const file=await saveFile(bytes,item.original_name,context.admin,material.id);
- await pool.query('UPDATE materials SET url=$2 WHERE id=$1',[material.id,'/api/files/'+file.id]);
+ const bytes = await readFile(root+'/files/'+item.file);
+ const {material,file} = await saveMaterialUpload(bytes,item.original_name,context.admin,async (c) => {
+  const [created] = (await c.query(
+   `INSERT INTO materials(offering_id,title,url,kind,topic,author,lesson_no,source_date,import_key)
+    VALUES($1,$2,'',$3,$4,$5,$6,$7,$8) ON CONFLICT(import_key) DO NOTHING RETURNING *`,
+   [context.offers[item.course],item.title,item.kind,item.topic,item.author,item.lesson_no,item.source_date,key],
+  )).rows;
+  if (created) return {material:created,isNew:true};
+  const [material] = (await c.query('SELECT * FROM materials WHERE import_key=$1 FOR UPDATE',[key])).rows;
+  return {material,isNew:false,topic:item.topic,replaceUrl:true};
+ });
  try{await assistantCall('/internal/index',{file_id:file.id,material_id:material.id,title:material.title,version:material.version,checksum:file.checksum,pages:item.pages},120000);await pool.query("UPDATE stored_files SET status='ready',page_count=$2,error=NULL WHERE id=$1",[file.id,item.original_name.endsWith('.pdf')?item.pages.length:null]);count++;console.log('Imported:',item.title);}
  catch(e){await pool.query("UPDATE stored_files SET status='error',error=$2 WHERE id=$1",[file.id,e.message]);throw e;}
 }
