@@ -591,11 +591,26 @@ export async function features(req, res, u) {
       return Array.isArray(b.student_ids)?created:created[0];
     });
   }
-  if (method === "GET" && p === "/api/debts")
+  if (method === "GET" && p === "/api/debts") {
+    await transaction(async c => {
+      await c.query("SELECT pg_advisory_xact_lock(482901)");
+      await c.query(`INSERT INTO debts(student_id,offering_id,reason,source,created_by,assessment_id)
+        SELECT r.student_id,a.offering_id,a.title,'assessment',a.created_by,a.id
+        FROM assessments a
+        JOIN LATERAL (SELECT m.user_id student_id FROM memberships m JOIN users u ON u.id=m.user_id
+          WHERE offering_has_group(a.offering_id,m.group_id) AND u.role IN ('student','headman')
+          AND m.starts_on<=msk_day(a.due_at) AND (m.ends_on IS NULL OR m.ends_on>=msk_day(a.due_at))
+          GROUP BY m.user_id) r ON true
+        LEFT JOIN assessment_results ar ON ar.assessment_id=a.id AND ar.student_id=r.student_id
+        WHERE a.kind='homework' AND a.due_at<now() AND (ar.submitted_at IS NULL OR ar.submitted_at>a.due_at)
+          AND (ar.decision IS NULL OR ar.decision<>'accepted')
+          AND NOT EXISTS(SELECT 1 FROM debts d WHERE d.assessment_id=a.id AND d.student_id=r.student_id)`);
+    });
     return rows(
       "SELECT d.*,c.title course,u.name student,(SELECT g.name FROM memberships mm JOIN groups g ON g.id=mm.group_id WHERE mm.user_id=d.student_id ORDER BY mm.starts_on DESC LIMIT 1) group_name FROM debts d JOIN offerings o ON o.id=d.offering_id JOIN courses c ON c.id=o.course_id JOIN users u ON u.id=d.student_id WHERE d.student_id=$1 OR (o.teacher_id=$1 AND $2='teacher') OR $2='coordinator' ORDER BY d.id DESC",
       [u.id, u.role],
     );
+  }
   if (method === "POST" && p === "/api/retakes") {
     const b = await json(req),
       o = await offering(u, b.offering_id);
@@ -608,14 +623,13 @@ export async function features(req, res, u) {
       const debts=await rows('SELECT * FROM debts WHERE id=ANY($1::int[]) AND offering_id=$2 AND NOT closed ORDER BY id FOR UPDATE',[debtIds,o.id],c);
       if(debts.length!==debtIds.length)throw error(400,'Выберите открытые долги по своему предмету');
       if (kind === 'retake') await ensureNoActiveRegistration(c, debtIds);
-      const capacity=kind==='retake'?debtIds.length:id(b.capacity);
+      const capacity=kind==='retake'?id(b.capacity||debtIds.length):id(b.capacity);
       const r=(await rows("INSERT INTO retakes(offering_id,starts_at,room,capacity,kind) VALUES($1,$2,$3,$4,$5) RETURNING *",[o.id,start,text(b.room,200),capacity,kind],c))[0];
       await c.query('INSERT INTO retake_eligibility(retake_id,debt_id) SELECT $1,unnest($2::int[])',[r.id,debtIds]);
       if(kind==='retake'){
-        await c.query('INSERT INTO retake_registrations(retake_id,debt_id) SELECT $1,unnest($2::int[])',[r.id,debtIds]);
-        await c.query("INSERT INTO debt_events(debt_id,actor_id,event,note) SELECT unnest($1::int[]),$2,'registered',$3",[debtIds,u.id,'Назначена пересдача '+r.id]);
+        await c.query("INSERT INTO debt_events(debt_id,actor_id,event,note) SELECT unnest($1::int[]),$2,'retake_available',$3",[debtIds,u.id,'Открыта запись на пересдачу '+r.id]);
       }
-      await c.query("INSERT INTO notifications(recipient_id,event_key,title,message,target_page,target_id) SELECT DISTINCT d.student_id,$2,$3,$4,'debts',$1::integer FROM debts d WHERE d.id=ANY($5::int[]) ON CONFLICT DO NOTHING",[r.id,'retake-day:'+r.id,kind==='debt_day'?'Открыта запись на сдачу долгов':'Вам назначена пересдача',new Date(start).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' · '+r.room,debtIds]);
+      await c.query("INSERT INTO notifications(recipient_id,event_key,title,message,target_page,target_id) SELECT DISTINCT d.student_id,$2,$3,$4,'debts',$1::integer FROM debts d WHERE d.id=ANY($5::int[]) ON CONFLICT DO NOTHING",[r.id,'retake-day:'+r.id,kind==='debt_day'?'Открыта запись на сдачу долгов':'Открыта запись на пересдачу',new Date(start).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' · '+r.room,debtIds]);
       return r;
     });
   }
@@ -638,7 +652,7 @@ export async function features(req, res, u) {
   }
   if (method === "GET" && p === "/api/retakes")
     return rows(
-      `SELECT r.*,c.title course,(SELECT count(*)::int FROM retake_registrations x WHERE x.retake_id=r.id) booked,COALESCE((SELECT json_agg(e.debt_id) FROM retake_eligibility e JOIN debts d ON d.id=e.debt_id WHERE e.retake_id=r.id AND (d.student_id=$1 OR o.teacher_id=$1 OR $2='coordinator')),'[]') eligible_debt_ids FROM retakes r JOIN offerings o ON o.id=r.offering_id JOIN courses c ON c.id=o.course_id WHERE o.teacher_id=$1 AND $2='teacher' OR $2='coordinator' OR (r.kind='debt_day' AND EXISTS(SELECT 1 FROM retake_eligibility e JOIN debts d ON d.id=e.debt_id WHERE e.retake_id=r.id AND d.student_id=$1)) OR (r.kind='retake' AND EXISTS(SELECT 1 FROM retake_registrations x JOIN debts d ON d.id=x.debt_id WHERE x.retake_id=r.id AND d.student_id=$1)) ORDER BY r.starts_at`,
+      `SELECT r.*,c.title course,(SELECT count(*)::int FROM retake_registrations x WHERE x.retake_id=r.id) booked,COALESCE((SELECT json_agg(e.debt_id) FROM retake_eligibility e JOIN debts d ON d.id=e.debt_id WHERE e.retake_id=r.id AND (d.student_id=$1 OR o.teacher_id=$1 OR $2='coordinator')),'[]') eligible_debt_ids FROM retakes r JOIN offerings o ON o.id=r.offering_id JOIN courses c ON c.id=o.course_id WHERE o.teacher_id=$1 AND $2='teacher' OR $2='coordinator' OR (r.kind='debt_day' AND EXISTS(SELECT 1 FROM retake_eligibility e JOIN debts d ON d.id=e.debt_id WHERE e.retake_id=r.id AND d.student_id=$1)) OR (r.kind='retake' AND EXISTS(SELECT 1 FROM retake_eligibility e JOIN debts d ON d.id=e.debt_id WHERE e.retake_id=r.id AND d.student_id=$1 AND NOT d.closed)) ORDER BY r.starts_at`,
       [u.id, u.role],
     );
   if (method === "POST" && (m = match(/^\/api\/retakes\/(\d+)\/register$/))) {
@@ -653,7 +667,7 @@ export async function features(req, res, u) {
         )
       )[0];
       if (!r) throw error(404, "Пересдача не найдена");
-      if(r.kind!=='debt_day')throw error(403,"На пересдачу назначает преподаватель");
+      if(!['debt_day','retake'].includes(r.kind))throw error(403,"Недоступный тип записи");
       const d = (
         await rows(
           "SELECT * FROM debts WHERE id=$1 FOR UPDATE",
@@ -677,8 +691,8 @@ export async function features(req, res, u) {
       )[0].n;
       if (count >= r.capacity) throw error(409, "Свободных мест нет");
       await c.query(
-        "INSERT INTO retake_registrations(retake_id,debt_id) VALUES($1,$2)",
-        [r.id, d.id],
+        "INSERT INTO retake_registrations(retake_id,debt_id,registered_by,registration_method) VALUES($1,$2,$3,'student')",
+        [r.id, d.id, u.id],
       );
       await c.query(
         "INSERT INTO debt_events(debt_id,actor_id,event,note) VALUES($1,$2,'registered',$3)",
