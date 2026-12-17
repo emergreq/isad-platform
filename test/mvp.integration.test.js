@@ -558,12 +558,28 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
     rows:[{student_id:userId, decision:'accepted', points:8, version:1}],
    })).status,200);
 
-   assert.equal((await request('coordinator','memberships/end','POST',{
-    user_id:userId, group_id:oldGroup, starts_on:'2020-01-01', ends_on:yesterday,
-   })).status,200);
-   assert.equal((await request('coordinator','memberships','POST',{
-    user_id:userId, group_id:newGroup, starts_on:today,
-   })).status,200);
+   await db.query("INSERT INTO headman_assignments(user_id, group_id, starts_on) VALUES($1,$2,'2020-01-01')", [userId, oldGroup]);
+   const transferBody = {
+    user_id:userId, group_id:oldGroup, target_group_id:newGroup,
+    starts_on:'2020-01-01', transfer_on:today,
+   };
+   const transfer = (actor, values = transferBody) => request(actor,'memberships/transfer','POST',values);
+   assert.equal((await transfer('transfer')).status,403);
+   assert.equal((await transfer('coordinator', {...transferBody,target_group_id:oldGroup})).status,400);
+   await db.query("INSERT INTO memberships(user_id, group_id, starts_on) VALUES($1,$2,msk_today()+7)", [userId,newGroup]);
+   assert.equal((await transfer('coordinator')).status,409);
+   assert.equal((await db.query('SELECT ends_on FROM memberships WHERE user_id=$1 AND group_id=$2',[userId,oldGroup])).rows[0].ends_on,null);
+   await db.query('DELETE FROM memberships WHERE user_id=$1 AND group_id=$2',[userId,newGroup]);
+   assert.equal((await transfer('coordinator')).status,200);
+   const periods = await db.query(
+    'SELECT group_id, starts_on::text, ends_on::text FROM memberships WHERE user_id=$1 ORDER BY starts_on',
+    [userId],
+   );
+   assert.deepEqual(periods.rows, [
+    {group_id:oldGroup, starts_on:'2020-01-01', ends_on:yesterday},
+    {group_id:newGroup, starts_on:today, ends_on:null},
+   ]);
+   assert.equal((await db.query('SELECT ends_on::text FROM headman_assignments WHERE user_id=$1',[userId])).rows[0].ends_on,yesterday);
    assert.equal((await submit(past)).status,404);
    assert.equal((await mark(past,'DELETE')).status,404);
    assert.equal((await mark(past,'POST')).status,404);

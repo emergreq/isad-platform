@@ -1017,6 +1017,44 @@ function Admin({ directory = {}, offerings = [], edit, mutate, curation }) {
     ),
     groups = (directory.groups || []).map((g) => option(g.id, g.name)),
     courses = (directory.courses || []).map((c) => option(c.id, c.title));
+  const today = moscowDay(Date.now());
+
+  function transfer(membership) {
+    const student = (directory.users || []).find((user) => user.id === membership.user_id);
+    const source = groups.find((group) => group.value === membership.group_id);
+    const targets = groups.filter((group) => group.value !== membership.group_id);
+    edit(
+      `Перевести студента · ${student.name}`,
+      [
+        { name: "target_group_id", label: "Новая группа", options: targets },
+        field("transfer_on", "Дата перевода", "date"),
+      ],
+      async (values) => {
+        const start = membership.starts_on.slice(0, 10);
+        if (values.transfer_on < today || values.transfer_on <= start) {
+          throw Error("Выберите дату не раньше сегодняшней и позже начала членства");
+        }
+        const target = targets.find((group) => String(group.value) === String(values.target_group_id));
+        const lastDay = new Date(values.transfer_on + "T00:00:00Z");
+        lastDay.setUTCDate(lastDay.getUTCDate() - 1);
+        const lastDate = lastDay.toISOString().slice(0, 10);
+        const formatDate = (date) => date.split("-").reverse().join(".");
+        const headmanNote = (directory.headmen || []).some((item) =>
+          item.user_id === membership.user_id && item.group_id === membership.group_id &&
+          item.starts_on <= lastDate && (!item.ends_on || item.ends_on > lastDate),
+        ) ? `\nПолномочия старосты в прежней группе закончатся ${formatDate(lastDate)}.` : "";
+        if (!window.confirm(
+          `Перевести ${student.name} из ${source.label} в ${target.label} с ${formatDate(values.transfer_on)}?\nПоследний день в прежней группе — ${formatDate(lastDate)}.${headmanNote}`,
+        )) return false;
+        return mutate("memberships/transfer", {
+          user_id: membership.user_id,
+          group_id: membership.group_id,
+          starts_on: start,
+          ...values,
+        });
+      },
+    );
+  }
   return (
     <>
       <div className="toolbar">
@@ -1142,6 +1180,12 @@ function Admin({ directory = {}, offerings = [], edit, mutate, curation }) {
                   : "действует"}
               </span>
             </div>
+            {m.starts_on.slice(0, 10) <= today &&
+              (!m.ends_on || m.ends_on.slice(0, 10) >= today) &&
+              groups.length > 1 &&
+              (directory.users || []).some((user) => user.id === m.user_id) && (
+                <button className="link" onClick={() => transfer(m)}>Перевести</button>
+              )}
             {!m.ends_on && (
               <button
                 className="link"

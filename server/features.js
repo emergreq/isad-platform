@@ -126,6 +126,38 @@ async function json(req) {
     throw error(400, "Некорректный запрос");
   }
 }
+async function endMembership(c, userId, groupId, start, end) {
+  const r = await c.query(
+    "UPDATE memberships SET ends_on=$1 WHERE user_id=$2 AND group_id=$3 AND starts_on=$4 RETURNING *",
+    [end, userId, groupId, start],
+  );
+  if (!r.rowCount) throw error(404, "Членство не найдено");
+  const uncovered = await rows(
+    `SELECT a.id, a.starts_on > $3::date AS future
+     FROM headman_assignments a
+     WHERE a.user_id = $1 AND a.group_id = $2
+       AND NOT EXISTS (
+         SELECT 1 FROM memberships m
+         WHERE m.user_id = a.user_id AND m.group_id = a.group_id
+           AND daterange(m.starts_on, m.ends_on, '[]')
+               @> daterange(a.starts_on, a.ends_on, '[]')
+       )`,
+    [userId, groupId, end],
+    c,
+  );
+  if (uncovered.some((assignment) => assignment.future)) {
+    throw error(409, "Сначала отмените будущее назначение старосты в этой группе");
+  }
+  if (uncovered.length) {
+    await c.query(
+      "UPDATE headman_assignments SET ends_on=$1 WHERE id=ANY($2::int[])",
+      [end, uncovered.map((assignment) => assignment.id)],
+    );
+  }
+
+  return r.rows[0];
+}
+
 export async function features(req, res, u) {
   const location = new URL(req.url, "http://localhost"),
     p = location.pathname,
@@ -308,6 +340,55 @@ export async function features(req, res, u) {
       return { ok: true };
     });
   }
+  if (method === "POST" && p === "/api/memberships/transfer") {
+    admin(u);
+    const b = await json(req);
+    const userId = id(b.user_id);
+    const from = id(b.group_id);
+    const to = id(b.target_group_id);
+    const start = day(b.starts_on);
+    const transferOn = day(b.transfer_on);
+    if (from === to) throw error(400, "Выберите другую группу");
+    if (transferOn <= start) throw error(400, "Перевод должен быть позже начала членства");
+
+    return transaction(async (c) => {
+      const [student] = await rows(
+        "SELECT id FROM users WHERE id=$1 AND role IN ('student','headman') AND disabled_at IS NULL FOR UPDATE",
+        [userId], c,
+      );
+      if (!student) throw error(404, "Действующий студент не найден");
+      const [source] = await rows(
+        `SELECT * FROM memberships
+         WHERE user_id=$1 AND group_id=$2 AND starts_on=$3
+           AND msk_today() <@ daterange(starts_on, ends_on, '[]')
+           AND $4::date >= msk_today()
+           AND (ends_on IS NULL OR ends_on >= $4::date-1)`,
+        [userId, from, start, transferOn], c,
+      );
+      if (!source) throw error(409, "Выберите действующее членство и дату перевода без разрыва между группами");
+      if (!(await rows("SELECT 1 FROM groups WHERE id=$1", [to], c)).length) {
+        throw error(404, "Новая группа не найдена");
+      }
+      const [conflict] = await rows(
+        `SELECT 1 FROM memberships
+         WHERE user_id=$1 AND (group_id, starts_on) <> ($2::int, $3::date)
+           AND daterange(starts_on, ends_on, '[]') && daterange($4::date, NULL, '[]')`,
+        [userId, from, start, transferOn], c,
+      );
+      if (conflict) throw error(409, "С этой даты у студента уже есть другое членство");
+      const [{last_day: lastDay}] = await rows("SELECT ($1::date - 1)::text AS last_day", [transferOn], c);
+      const ended = await endMembership(c, userId, from, start, lastDay);
+      const [created] = await rows(
+        "INSERT INTO memberships(user_id, group_id, starts_on) VALUES($1,$2,$3) RETURNING *",
+        [userId, to, transferOn], c,
+      );
+      await c.query(
+        "INSERT INTO audit_events(actor_id,object_type,object_id,action,detail) VALUES($1,'membership',$2,'transfer',$3)",
+        [u.id, userId, JSON.stringify({before: source, ended, created})],
+      );
+      return {ended, created};
+    });
+  }
   if (method === "POST" && p === "/api/memberships/end") {
     admin(u);
     const b = await json(req),
@@ -318,34 +399,7 @@ export async function features(req, res, u) {
       await c.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [
         id(b.user_id),
       ]);
-      const r = await c.query(
-        "UPDATE memberships SET ends_on=$1 WHERE user_id=$2 AND group_id=$3 AND starts_on=$4 RETURNING *",
-        [end, b.user_id, id(b.group_id), start],
-      );
-      if (!r.rowCount) throw error(404, "Членство не найдено");
-      const uncovered = await rows(
-        `SELECT a.id, a.starts_on > $3::date AS future
-         FROM headman_assignments a
-         WHERE a.user_id = $1 AND a.group_id = $2
-           AND NOT EXISTS (
-             SELECT 1 FROM memberships m
-             WHERE m.user_id = a.user_id AND m.group_id = a.group_id
-               AND daterange(m.starts_on, m.ends_on, '[]')
-                   @> daterange(a.starts_on, a.ends_on, '[]')
-           )`,
-        [b.user_id, id(b.group_id), end],
-        c,
-      );
-      if (uncovered.some((assignment) => assignment.future)) {
-        throw error(409, "Сначала отмените будущее назначение старосты в этой группе");
-      }
-      if (uncovered.length) {
-        await c.query(
-          "UPDATE headman_assignments SET ends_on=$1 WHERE id=ANY($2::int[])",
-          [end, uncovered.map((assignment) => assignment.id)],
-        );
-      }
-      return r.rows[0];
+      return endMembership(c, id(b.user_id), id(b.group_id), start, end);
     });
   }
   if (method === "POST" && p === "/api/courses") {
