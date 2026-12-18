@@ -430,6 +430,55 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
     assert.equal((await (meeting===day.data.id?assign():register())).status,200);
    });
   }
+  await t.test('expired debt day automatically marks open debts for retake, without assigning date',async()=>{
+   const debts=(await request('teacher','debts','POST',{offering_id:1,student_ids:[1,3],reason:'После дня сдачи',source:'Журнал'})).data;
+   const open=debts.find(d=>d.student_id===1), closed=debts.find(d=>d.student_id===3);
+   const meeting=await request('teacher','retakes','POST',{offering_id:1,kind:'debt_day',starts_at:'2099-07-01T10:00:00+03:00',room:'101',capacity:5,debt_ids:[open.id,closed.id]});
+   assert.equal(meeting.status,200);
+   const rid=meeting.data.id;
+   assert.equal((await request('student','retakes/'+rid+'/register','POST',{debt_id:open.id})).status,200);
+   assert.equal((await request('other','retakes/'+rid+'/register','POST',{debt_id:closed.id})).status,200);
+   assert.equal((await request('student','debts')).data.find(d=>d.id===open.id).retake_required,false);
+   assert.equal((await request('teacher','retakes/'+rid+'/result','POST',{debt_id:closed.id,result:'passed',note:'Принято'})).status,200);
+   await db.query("UPDATE retakes SET starts_at=now()-interval '2 days' WHERE id=$1",[rid]);
+   assert.equal((await request('student','debts')).data.find(d=>d.id===open.id).retake_required,true);
+   assert.equal((await request('other','debts')).data.find(d=>d.id===closed.id).retake_required,false);
+   assert.ok(!(await request('student','registrations')).data.some(x=>x.debt_id===open.id&&x.kind==='retake'));
+   const next=await request('teacher','retakes','POST',{offering_id:1,kind:'retake',starts_at:'2099-07-02T10:00:00+03:00',room:'101',debt_ids:[open.id]});
+   assert.equal(next.status,200,JSON.stringify(next));
+   assert.equal((await request('student','debts')).data.find(d=>d.id===open.id).retake_required,false);
+  });
+  await t.test('primary and reserve retakes assign debts automatically and transfer only with capacity',async()=>{
+   const ds=(await request('teacher','debts','POST',{offering_id:1,student_ids:[1,3],reason:'Резерв',source:'Журнал'})).data;
+   const one=ds.find(d=>d.student_id===1),two=ds.find(d=>d.student_id===3);
+   const body={offering_id:1,kind:'retake',starts_at:'2099-08-01T10:00:00+03:00',room:'101',capacity:1,debt_ids:[one.id,two.id]};
+   assert.equal((await request('teacher','retakes','POST',body)).status,400);
+   const primary=await request('teacher','retakes','POST',{...body,reserve:{starts_at:'2099-08-02T10:00:00+03:00',room:'102',capacity:2}});
+   assert.equal(primary.status,200,JSON.stringify(primary));
+   const id=primary.data.id;
+   const reserve=(await db.query('SELECT id FROM retakes WHERE reserve_of=$1',[id])).rows[0].id;
+   const booked=(await db.query('SELECT debt_id,retake_id FROM retake_registrations WHERE debt_id=ANY($1::int[]) ORDER BY debt_id',[[one.id,two.id]])).rows;
+   assert.equal(booked.length,2);
+   assert.equal(booked[0].retake_id,id);
+   assert.equal(booked[1].retake_id,reserve);
+   assert.equal((await request('other','retakes/'+reserve+'/transfer','POST',{target_id:id,debt_id:two.id})).status,409);
+   assert.equal((await request('student','retakes/'+id+'/transfer','POST',{target_id:reserve,debt_id:two.id})).status,403);
+   assert.equal((await request('student','retakes/'+id+'/transfer','POST',{target_id:reserve,debt_id:one.id})).status,200);
+   assert.ok(!(await request('student','registrations')).data.some(x=>x.retake_id===id&&x.debt_id===one.id));
+   assert.ok((await request('student','registrations')).data.some(x=>x.retake_id===reserve&&x.debt_id===one.id));
+   assert.equal((await request('other','retakes/'+reserve+'/transfer','POST',{target_id:id,debt_id:two.id})).status,200);
+  });
+  await t.test('staff can create contacts, owner can edit and unrelated student cannot',async()=>{
+   const bad=await request('student','contacts','POST',{name:'Demo',phone:'+70000000000',position:'Demo'});
+   assert.equal(bad.status,403);
+   const made=await request('teacher','contacts','POST',{name:'Demo',phone:'+70000000000',position:'Demo'});
+   assert.equal(made.status,200,JSON.stringify(made));
+   assert.equal(made.data.user_id,2);
+   assert.equal(made.data.phone,'+70000000000');
+   const body={name:'Demo',phone:'+70000000001',position:'Demo'};
+   assert.equal((await request('teacher2','contacts/'+made.data.id,'PATCH',body)).status,404);
+   assert.equal((await request('teacher','contacts/'+made.data.id,'PATCH',body)).status,200);
+  });
   await t.test('retake results close only selected students from one group atomically',async()=>{
    const debts=(await request('teacher','debts','POST',{offering_id:1,student_ids:[1,3],reason:'Итоговая работа',source:'Ведомость'})).data;
    const a=debts.find(x=>x.student_id===1),b=debts.find(x=>x.student_id===3);

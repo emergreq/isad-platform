@@ -37,7 +37,6 @@ const menu = [
   ["contacts", "Контакты", "◉"],
   ["assistant", "Помощник", "✧"],
   ["hackathons", "Хакатоны и зачёты", "◇"],
-  ["notifications", "Уведомления", "◉"],
   ["profile", "Мой профиль", "◉"],
 ];
 const roleNames = {
@@ -136,6 +135,7 @@ function Form({ title, fields, onSubmit, submit = "Сохранить", onClose 
                 <textarea
                   required={f.required !== false}
                   value={values[f.name]}
+                  placeholder={f.placeholder || ""}
                   onChange={(e) =>
                     setValues({ ...values, [f.name]: e.target.value })
                   }
@@ -143,6 +143,7 @@ function Form({ title, fields, onSubmit, submit = "Сохранить", onClose 
               ) : (
                 <input
                   type={f.type || "text"}
+                  placeholder={f.placeholder || ""}
                   min={f.type === "number" ? 1 : undefined}
                   required={f.required !== false}
                   value={values[f.name]}
@@ -176,6 +177,7 @@ const field = (name, label, type = "text", value) => ({
 function Icon({ name, size = 20, ...props }) {
   const paths = {
     home: "M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z",
+    bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21a2 2 0 0 0 4 0",
     sessions: "M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a2 2 0 0 1 2-2Zm2 10h3m4 0h3m-10 4h3",
     homework: "m8 12 3 3 5-6M9 3h6l1 3H8l1-3ZM8 4H5v17h14V4h-3",
     attendance: "M12 8v4l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
@@ -244,7 +246,7 @@ function App() {
     const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);
     return()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[me?.id]);
-  useEffect(()=>{const changed=()=>{const route=currentRoute();setPage((menu.some(x=>x[0]===route.page)||['admin','curation'].includes(route.page))?route.page:'home');setRouteKey(location.hash);setRequirements(null);setEditor(null);setQuery('');if(route.page==='home')api('offerings').then(offerings=>setData(d=>({...d,offerings}))).catch(()=>{});if(route.page==='projects')api('projects').then(projects=>setData(d=>({...d,projects}))).catch(()=>{});if(route.page==='sessions')api('schedule').then(schedule=>setData(d=>({...d,schedule}))).catch(()=>{});};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
+  useEffect(()=>{const changed=()=>{const route=currentRoute();setPage((menu.some(x=>x[0]===route.page)||['admin','curation','notifications'].includes(route.page))?route.page:'home');setRouteKey(location.hash);setRequirements(null);setEditor(null);setQuery('');if(route.page==='home')api('offerings').then(offerings=>setData(d=>({...d,offerings}))).catch(()=>{});if(route.page==='projects')api('projects').then(projects=>setData(d=>({...d,projects}))).catch(()=>{});if(route.page==='sessions')api('schedule').then(schedule=>setData(d=>({...d,schedule}))).catch(()=>{});};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
   useEffect(() => {
     const handleKey = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -369,6 +371,7 @@ function App() {
   const courses = [...new Map((data.offerings || []).map(x => [x.title, x])).values()];
   const railDeadlines = weeklyOverview?.deadlines || [];
   const pending = (data.homework || []).filter(x => x.access === "current" && !x.done).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+  const unreadNotifications = (data.notifications || []).filter(x => !x.read_at).length;
   const searchRows = query.trim() ? [
     ...menu.map(([id, title]) => ({ id: `page-${id}`, title, kind: "Раздел", page: id })),
     ...(data.materials || []).map(x => ({ id: `material-${x.id}`, title: x.title, detail: x.course, kind: "Материал", page: "materials", course: x.course })),
@@ -397,7 +400,7 @@ function App() {
       </main>
     );
   const title =
-    page === "curation" ? "Мои группы" : page === "admin" ? "Управление" : menu.find((x) => x[0] === page)?.[1];
+    page === "curation" ? "Мои группы" : page === "admin" ? "Управление" : page === "notifications" ? "Уведомления" : menu.find((x) => x[0] === page)?.[1];
   return (
     <div className="layout">
       <a className="skip-link" href="#main-content">Перейти к содержимому</a>
@@ -406,7 +409,7 @@ function App() {
 
         <nav aria-label="Разделы портала">
           {[
-            ...menu.filter(([id])=>me.role!=='curator'||['home','contacts','notifications','profile'].includes(id)),
+            ...menu.filter(([id])=>me.role!=='curator'||['home','contacts','profile'].includes(id)),
             ...(me.role==='curator' ? [["curation", "Мои группы", "◫"]] : []),
             ...(coordinator ? [["admin", "Управление", "⚙"]] : []),
           ].map(([id, name]) => (
@@ -418,7 +421,7 @@ function App() {
             >
               <Icon name={id} />
               <span>{name}</span>
-              {id === "homework" && pending.length > 0 && <span className="nav-count">{pending.length}</span>}{id === "notifications" && data.notifications?.some(x => !x.read_at) && <span className="nav-count">{data.notifications.filter(x => !x.read_at).length}</span>}
+              {id === "homework" && pending.length > 0 && <span className="nav-count">{pending.length}</span>}
             </button>
           ))}
         </nav>
@@ -449,6 +452,10 @@ function App() {
             {query.trim() && <div className="search-results" id="search-results"><div className="search-caption" role="status">{searchRows.length ? "Найдено в твоём пространстве" : "Ничего не нашлось. Попробуй другое слово."}</div>{searchRows.map(x => <button key={x.id} onClick={() => { navigate(x.page); if (x.course) setMaterialCourse(x.course); }}><Icon name={x.page}/><span><strong>{x.title}</strong><small>{x.kind}{x.detail ? ` · ${x.detail}` : ""}</small></span><Icon name="arrow" size={16}/></button>)}</div>}
           </div>
           <span className="today-label">{new Date().toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow", day: "numeric", month: "long", weekday: "short" })}</span>
+          <button className={`notification-bell${unreadNotifications ? " has-unread" : ""}`} onClick={() => navigate("notifications")} aria-label={unreadNotifications ? `Уведомления, непрочитанных: ${unreadNotifications}` : "Уведомления"} title="Уведомления">
+            <Icon name="bell" size={21} />
+            {unreadNotifications > 0 && <span className="notification-badge" aria-hidden="true">{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}
+          </button>
         </div>
         <header>
           <div>
@@ -685,24 +692,16 @@ function App() {
         )}
         {page === "contacts" && (
           <>
-            {coordinator && (
-              <button
-                className="primary"
-                onClick={() =>
-                  edit(
-                    "Добавить контакт",
-                    [
-                      field("name", "Имя"),
-                      field("position", "Ответственность"),
-                      {...field("email", "Рабочая почта", "email"),required:false},
-                      {...field("telegram", "Telegram (@username)"),required:false},
-                    ],
-                    "contacts",
-                  )
-                }
-              >
-                + Контакт
-              </button>
+            {["teacher","coordinator","headman"].includes(me.role) && (
+              <div className="section-head" style={{justifyContent:"flex-end"}}>
+                <button aria-label="Добавить контакт" title="Добавить контакт" className="primary contact-add" onClick={() => edit("Добавить контакт",[
+                  {...field("name","ФИО"),placeholder:me.name||"",required:false},
+                  field("position","Должность"),
+                  {...field("phone","Телефон","tel"),required:false},
+                  {...field("email","Email","email"),placeholder:me.email||"",required:false},
+                  {...field("telegram","Telegram (@username)"),required:false},
+                ],"contacts")}>+</button>
+              </div>
             )}
             <List
               rows={data.contacts}
@@ -712,10 +711,10 @@ function App() {
                     <b>{x.name}</b>
                     <span>
                       {x.position}
-                    </span><span className="contact-links">{x.telegram&&<a href={`https://t.me/${x.telegram}`} target="_blank" rel="noreferrer">@{x.telegram} ↗</a>}{x.email&&<a href={`mailto:${x.email}`}>{x.email}</a>}
+                    </span><span className="contact-links">{x.telegram&&<a href={`https://t.me/${x.telegram}`} target="_blank" rel="noreferrer">@{x.telegram} ↗</a>}{x.email&&<a href={`mailto:${x.email}`}>{x.email}</a>}{x.phone&&<a href={`tel:${x.phone.replace(/[^+0-9]/g,"")}`}>{x.phone}</a>}
                     </span>
                   </div>
-                  {coordinator && (
+                  {(coordinator || x.user_id===me.id) && (
                     <button
                       className="link"
                       onClick={() =>
@@ -729,6 +728,7 @@ function App() {
                               "text",
                               x.position,
                             ),
+                            {...field("phone", "Телефон", "tel", x.phone),required:false},
                             {...field("email", "Почта", "email", x.email),required:false},
                             {...field("telegram", "Telegram (@username)", "text", x.telegram),required:false},
                           ],
