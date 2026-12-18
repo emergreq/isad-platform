@@ -61,6 +61,7 @@ async function ensureNoActiveRegistration(c, debtIds) {
      JOIN retakes r ON r.id = x.retake_id
      WHERE x.debt_id = ANY($1::int[])
        AND x.result IS NULL AND r.status = 'scheduled'
+       AND (r.kind <> 'debt_day' OR msk_day(r.starts_at) >= msk_today())
      LIMIT 1`,
     [debtIds], c,
   );
@@ -593,7 +594,16 @@ export async function features(req, res, u) {
   }
   if (method === "GET" && p === "/api/debts")
     return rows(
-      "SELECT d.*,c.title course,u.name student,(SELECT g.name FROM memberships mm JOIN groups g ON g.id=mm.group_id WHERE mm.user_id=d.student_id ORDER BY mm.starts_on DESC LIMIT 1) group_name FROM debts d JOIN offerings o ON o.id=d.offering_id JOIN courses c ON c.id=o.course_id JOIN users u ON u.id=d.student_id WHERE d.student_id=$1 OR (o.teacher_id=$1 AND $2='teacher') OR $2='coordinator' ORDER BY d.id DESC",
+      `SELECT d.*,c.title course,u.name student,
+      (NOT d.closed AND EXISTS (
+        SELECT 1 FROM retake_eligibility e JOIN retakes day ON day.id=e.retake_id
+        WHERE e.debt_id=d.id AND day.kind='debt_day' AND day.status='scheduled'
+          AND msk_day(day.starts_at)<msk_today()
+      ) AND NOT EXISTS (
+        SELECT 1 FROM retake_registrations x JOIN retakes rr ON rr.id=x.retake_id
+        WHERE x.debt_id=d.id AND rr.status='scheduled' AND x.result IS NULL
+          AND (rr.kind='retake' OR msk_day(rr.starts_at)>=msk_today())
+      )) AS retake_required,(SELECT g.name FROM memberships mm JOIN groups g ON g.id=mm.group_id WHERE mm.user_id=d.student_id ORDER BY mm.starts_on DESC LIMIT 1) group_name FROM debts d JOIN offerings o ON o.id=d.offering_id JOIN courses c ON c.id=o.course_id JOIN users u ON u.id=d.student_id WHERE d.student_id=$1 OR (o.teacher_id=$1 AND $2='teacher') OR $2='coordinator' ORDER BY d.id DESC`,
       [u.id, u.role],
     );
   if (method === "POST" && p === "/api/retakes") {
