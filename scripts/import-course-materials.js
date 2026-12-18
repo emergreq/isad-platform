@@ -1,10 +1,11 @@
+import {publishSchedule} from '../server/schedule-reconciliation.js';
 import {loadPrivateData} from '../server/private-data.js';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {pool,transaction} from '../server/db.js';
 import {hashPassword} from '../server/security.js';
 import {parseSchedule,SHEETS} from '../server/schedule.js';
-import {saveFile,assistantCall} from '../server/library.js';
+import {saveFile,saveMaterialUpload,assistantCall} from '../server/library.js';
 const root=process.env.IMPORT_DIR||'work/course-import';
 const manifest=JSON.parse(await readFile(root+'/manifest.json','utf8'));
 const privateData=loadPrivateData({required:true});
@@ -45,9 +46,17 @@ const context=await transaction(async c=>{
 let count=0;
 for(const item of manifest){
  const key='course-pack-20261104:'+item.file;
- const material=(await pool.query(`INSERT INTO materials(offering_id,title,url,kind,topic,author,lesson_no,source_date,import_key) VALUES($1,$2,'',$3,$4,$5,$6,$7,$8) ON CONFLICT(import_key) DO UPDATE SET topic=EXCLUDED.topic RETURNING *`,[context.offers[item.course],item.title,item.kind,item.topic,item.author,item.lesson_no,item.source_date,key])).rows[0];
- const bytes=await readFile(root+'/files/'+item.file);const file=await saveFile(bytes,item.original_name,context.admin,material.id);
- await pool.query('UPDATE materials SET url=$2 WHERE id=$1',[material.id,'/api/files/'+file.id]);
+ const bytes = await readFile(root+'/files/'+item.file);
+ const {material,file} = await saveMaterialUpload(bytes,item.original_name,context.admin,async (c) => {
+  const [created] = (await c.query(
+   `INSERT INTO materials(offering_id,title,url,kind,topic,author,lesson_no,source_date,import_key)
+    VALUES($1,$2,'',$3,$4,$5,$6,$7,$8) ON CONFLICT(import_key) DO NOTHING RETURNING *`,
+   [context.offers[item.course],item.title,item.kind,item.topic,item.author,item.lesson_no,item.source_date,key],
+  )).rows;
+  if (created) return {material:created,isNew:true};
+  const [material] = (await c.query('SELECT * FROM materials WHERE import_key=$1 FOR UPDATE',[key])).rows;
+  return {material,isNew:false,topic:item.topic,replaceUrl:true};
+ });
  try{await assistantCall('/internal/index',{file_id:file.id,material_id:material.id,title:material.title,version:material.version,checksum:file.checksum,pages:item.pages},120000);await pool.query("UPDATE stored_files SET status='ready',page_count=$2,error=NULL WHERE id=$1",[file.id,item.original_name.endsWith('.pdf')?item.pages.length:null]);count++;console.log('Imported:',item.title);}
  catch(e){await pool.query("UPDATE stored_files SET status='error',error=$2 WHERE id=$1",[file.id,e.message]);throw e;}
 }
@@ -57,7 +66,18 @@ let sf=(await pool.query("SELECT * FROM stored_files WHERE purpose='schedule' AN
 if(!sf){sf=await saveFile(scheduleBytes,"Расписание ИСАД 2-4 26''.xlsx",context.admin,null,'schedule');}
 let entries=[];
 for(const sheet of SHEETS){const result=parseSchedule(await readFile(root+'/'+sheet.name+'.csv','utf8'),sheet);entries.push(...result.entries);}
-if(!(await pool.query('SELECT 1 FROM schedule_imports WHERE checksum=$1 AND published_at IS NOT NULL',[checksum])).rowCount)await pool.query('INSERT INTO schedule_imports(checksum,entries,source_url,created_by,published_at) VALUES($1,$2,$3,$4,now())',[checksum,JSON.stringify(entries),'/api/files/'+sf.id,context.admin]);
+if (!(await pool.query('SELECT 1 FROM schedule_imports WHERE checksum=$1 AND published_at IS NOT NULL',[checksum])).rowCount) {
+ const [preview] = (await pool.query(
+  "INSERT INTO schedule_imports(checksum,entries,source_url,created_by) VALUES($1,$2,$3,$4) RETURNING id",
+  [checksum,JSON.stringify(entries),'/api/files/'+sf.id,context.admin],
+ )).rows;
+ try {
+  await publishSchedule(preview.id,context.admin,{});
+ } catch (error) {
+  if (error.status !== 409) throw error;
+  throw Error('Расписание импортировано как предпросмотр №'+preview.id+'. '+error.message);
+ }
+}
 await pool.query("INSERT INTO import_batches(key,detail) VALUES('course-pack-20261104',$1) ON CONFLICT(key) DO UPDATE SET detail=EXCLUDED.detail",[JSON.stringify({materials:count,schedule_entries:entries.length,group:'БИВТ-25-6-1'})]);
 console.log('Complete:',count,'materials;',entries.length,'timetable entries. Source SQL files were not executed.');
 await pool.end();

@@ -92,6 +92,19 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    await request('teacher','library/'+material,'PATCH',{published:false});assert.equal((await request('student','assistant/search','POST',{query:'внешний ключ'})).data.sources.length,0);assert.equal((await fetch(base+'files/'+file,{headers:{cookie:cookies.student}})).status,404);
    assert.ok((await aiDb.query('SELECT count(*)::int n FROM messages')).rows[0].n>0);
   });
+  await t.test('Python lesson attachment can be downloaded through versioned library',async()=>{
+   const bytes='print("example")\n';
+   const endpoint='library/upload?'+new URLSearchParams({offering_id:'1',filename:'demo.py',title:'Python example',lesson_no:'11'});
+   const uploaded=await fetch(base+endpoint,{method:'POST',headers:{cookie:cookies.teacher},body:bytes});
+   assert.equal(uploaded.status,200);
+   const saved=await uploaded.json();
+   const download=await fetch(base+'files/'+saved.id,{headers:{cookie:cookies.student}});
+   assert.equal(download.status,200);
+   assert.match(download.headers.get('content-disposition'),/^attachment/);
+   assert.equal(await download.text(),bytes);
+   const record=(await db.query('SELECT purpose FROM stored_files WHERE id=$1',[saved.id])).rows[0];
+   assert.equal(record.purpose,'library');
+  });
   await t.test('uploaded PDF is parsed and its page can be found without a model',async()=>{
    const stream='BT /F1 16 Tf 36 150 Td (Relational database integrity) Tj ET';
    const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
@@ -448,6 +461,27 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await request('teacher',`library/${mid}/files/${f.id}`,'DELETE',{})).status,200);
    assert.equal((await request('student','library')).data.find(m=>m.id===mid).files.length,0);assert.equal((await fetch(base+'files/'+f.id,{headers:{cookie:cookies.student}})).status,404);
    assert.ok(!(await request('student','assistant/search','POST',{query:'Уникальная проверка приложения'})).data.sources.some(x=>x.portal_file_id===f.id));
+   const readHistory = async () => {
+    const response = await request('teacher', 'materials/'+mid+'/history');
+    assert.equal(response.status,200);
+    return response.data;
+   };
+   const versions = await readHistory();
+   assert.deepEqual(versions.map(v=>[v.version,v.snapshot.description,v.files.map(file=>file.id)]), [
+    [4,'Новое условие',[]],
+    [3,'Новое условие',[f.id]],
+    [2,'Новое условие',[]],
+    [1,'Условие',[]],
+   ]);
+   assert.equal(versions[1].snapshot.topic,'Ключи');
+   assert.equal((await request('teacher2','materials/'+mid+'/history')).status,404);
+   const reupload = () => fetch(base+endpoint,{method:'POST',headers:{cookie:cookies.teacher},body:'Уникальная проверка приложения пятого занятия'});
+   assert.equal((await (await reupload()).json()).id,f.id);
+   assert.equal((await (await reupload()).json()).id,f.id);
+   const restored = await readHistory();
+   assert.equal(restored[0].version,5);
+   assert.deepEqual(restored[0].files.map(file=>file.id),[f.id]);
+   assert.deepEqual(restored[1].files,[]);
    const protectedFile=(await db.query('SELECT cw.requirements_file_id,f.material_id FROM coursework cw JOIN stored_files f ON f.id=cw.requirements_file_id LIMIT 1')).rows[0];
    assert.equal((await request('teacher',`library/${protectedFile.material_id}/files/${protectedFile.requirements_file_id}`,'DELETE',{})).status,409);
    assert.ok((await db.query('SELECT 1 FROM material_history WHERE material_id=$1',[mid])).rowCount);assert.equal((await db.query("SELECT count(*)::int n FROM audit_events WHERE object_type='material' AND object_id=$1",[mid])).rows[0].n,2);
@@ -468,7 +502,7 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    const body={month:'2026-12',slot_key:slots[0].slot_key};
    assert.equal((await request('teacher','offerings/1/journal-calendar/open','POST',{...body,slot_key:'forged'})).status,409);
    const opened=await Promise.all([request('teacher','offerings/1/journal-calendar/open','POST',body),request('teacher','offerings/1/journal-calendar/open','POST',body)]);
-   assert.ok(opened.every(r=>r.status===200));assert.equal(opened[0].data.id,opened[1].data.id);const sid=opened[0].data.id;
+   assert.ok(opened.every(r=>r.status===200),JSON.stringify(opened)+output);assert.equal(opened[0].data.id,opened[1].data.id);const sid=opened[0].data.id;
    assert.equal((await db.query('SELECT count(*)::int n FROM sessions WHERE offering_id=1')).rows[0].n,before+1);
    const roster=await request('teacher',`sessions/${sid}/roster`);const studentId=roster.data.students[0].id;
    assert.ok(roster.data.students.every(s=>Array.isArray(s.group_names)));
@@ -506,6 +540,225 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await request('coordinator','offerings/1/groups','POST',{group:'SeparateE'})).status,200);
    assert.equal((await request('teacher',`offerings/${separate.id}/groups`,'PUT',{groups:['SeparateC','SeparateF']})).status,200);
    assert.deepEqual((await request('teacher',`offerings/${separate.id}/groups`)).data.selected,['SeparateC','SeparateF']);
+  });
+  await t.test('transfer keeps past homework and grades visible without adding them to current points', async () => {
+   const {id: userId} = (await db.query(
+    "INSERT INTO users(name,email,role,password_hash) VALUES('Transfer','transfer@test.local','student',$1) RETURNING id",
+    [hash],
+   )).rows[0];
+   const [oldGroup, newGroup] = (await db.query(
+    "INSERT INTO groups(name) VALUES('Transfer A'),('Transfer B') RETURNING id",
+   )).rows.map(row => row.id);
+   const {today, yesterday} = (await db.query(
+    'SELECT msk_today()::text AS today, (msk_today()-1)::text AS yesterday',
+   )).rows[0];
+   await db.query("INSERT INTO memberships(user_id, group_id, starts_on) VALUES($1,$2,'2020-01-01')", [userId, oldGroup]);
+   const [oldOffering, newOffering, sharedOffering] = (await db.query(
+    "INSERT INTO offerings(course_id,teacher_id,group_id,semester) VALUES (1,2,$1,'transfer'),(1,5,$2,'transfer'),(2,2,$1,'transfer') RETURNING id",
+    [oldGroup, newGroup],
+   )).rows.map(row => row.id);
+   await db.query('INSERT INTO offering_groups(offering_id, group_id) VALUES($1,$2)', [sharedOffering, newGroup]);
+   async function homework(offeringId, delta, title) {
+    const {id: sessionId} = (await db.query(
+     "INSERT INTO sessions(offering_id,title,starts_at) VALUES($1,$2,((msk_today()+$3::int)+time '12:00') AT TIME ZONE 'Europe/Moscow') RETURNING id",
+     [offeringId, title, delta],
+    )).rows[0];
+    const {id: homeworkId} = (await db.query(
+     "INSERT INTO homework(session_id,title,description,due_at) VALUES($1,$2,'Task',now()+interval '10 days') RETURNING id",
+     [sessionId, title],
+    )).rows[0];
+    const {id: assessmentId} = (await db.query('SELECT id FROM assessments WHERE homework_id=$1',[homeworkId])).rows[0];
+    await db.query('UPDATE assessments SET max_points=10 WHERE id=$1',[assessmentId]);
+    return { homeworkId, assessmentId };
+   }
+
+   const past = await homework(oldOffering, -2, 'Past work');
+   const later = await homework(oldOffering, 1, 'Future old work');
+   const next = await homework(newOffering, -2, 'Work issued before transfer');
+   const shared = await homework(sharedOffering, -2, 'Shared work');
+   const login = await fetch(base+'login', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({email:'transfer@test.local',password:'integration-pass'}),
+   });
+   assert.equal(login.status,200);
+   cookies.transfer = login.headers.get('set-cookie').split(';')[0];
+   const submit = item => request('transfer','assessments/'+item.assessmentId+'/submit','POST',{answer:'Student answer'});
+   const mark = (item, method) => request('transfer','homework/'+item.homeworkId+'/done',method);
+   assert.equal((await submit(past)).status,200);
+   assert.equal((await submit(shared)).status,200);
+   assert.equal((await mark(past,'POST')).status,200);
+   assert.equal((await request('teacher','assessments/'+shared.assessmentId+'/results','POST',{
+    rows:[{student_id:userId, decision:'accepted', points:8, version:1}],
+   })).status,200);
+
+   await db.query("INSERT INTO headman_assignments(user_id, group_id, starts_on) VALUES($1,$2,'2020-01-01')", [userId, oldGroup]);
+   const transferBody = {
+    user_id:userId, group_id:oldGroup, target_group_id:newGroup,
+    starts_on:'2020-01-01', transfer_on:today,
+   };
+   const transfer = (actor, values = transferBody) => request(actor,'memberships/transfer','POST',values);
+   assert.equal((await transfer('transfer')).status,403);
+   assert.equal((await transfer('coordinator', {...transferBody,target_group_id:oldGroup})).status,400);
+   await db.query("INSERT INTO memberships(user_id, group_id, starts_on) VALUES($1,$2,msk_today()+7)", [userId,newGroup]);
+   assert.equal((await transfer('coordinator')).status,409);
+   assert.equal((await db.query('SELECT ends_on FROM memberships WHERE user_id=$1 AND group_id=$2',[userId,oldGroup])).rows[0].ends_on,null);
+   await db.query('DELETE FROM memberships WHERE user_id=$1 AND group_id=$2',[userId,newGroup]);
+   assert.equal((await transfer('coordinator')).status,200);
+   const periods = await db.query(
+    'SELECT group_id, starts_on::text, ends_on::text FROM memberships WHERE user_id=$1 ORDER BY starts_on',
+    [userId],
+   );
+   assert.deepEqual(periods.rows, [
+    {group_id:oldGroup, starts_on:'2020-01-01', ends_on:yesterday},
+    {group_id:newGroup, starts_on:today, ends_on:null},
+   ]);
+   assert.equal((await db.query('SELECT ends_on::text FROM headman_assignments WHERE user_id=$1',[userId])).rows[0].ends_on,yesterday);
+   assert.equal((await submit(past)).status,404);
+   assert.equal((await mark(past,'DELETE')).status,404);
+   assert.equal((await mark(past,'POST')).status,404);
+   assert.equal((await mark(next,'POST')).status,200);
+   assert.equal((await mark(next,'DELETE')).status,200);
+   assert.equal((await submit(next)).status,200);
+
+   assert.equal((await request('teacher','assessments/'+past.assessmentId+'/results','POST',{
+    rows:[{student_id:userId, decision:'accepted', points:7, grade:4, version:1}],
+   })).status,200);
+   const assessments = await request('transfer','assessments');
+   assert.equal(assessments.status,200);
+   const byId = new Map(assessments.data.map(a=>[a.id,a]));
+   assert.equal(byId.get(past.assessmentId).access,'history');
+   assert.equal(byId.get(past.assessmentId).result.answer,'Student answer');
+   assert.equal(Number(byId.get(past.assessmentId).result.points),7);
+   assert.equal(byId.get(past.assessmentId).offering_points,null);
+   assert.equal(byId.has(later.assessmentId),false);
+   assert.equal(byId.get(next.assessmentId).access,'current');
+   assert.deepEqual(byId.get(next.assessmentId).offering_points,{points:null,maximum:null});
+   assert.equal(byId.get(shared.assessmentId).access,'current');
+   assert.deepEqual(byId.get(shared.assessmentId).offering_points,{points:8,maximum:10});
+   const {data: homeworkRows} = await request('transfer','homework');
+   assert.equal(homeworkRows.find(h=>h.id===past.homeworkId).done,true);
+   assert.equal(homeworkRows.find(h=>h.id===past.homeworkId).access,'history');
+   assert.equal(homeworkRows.find(h=>h.id===next.homeworkId).done,false);
+  });
+  await t.test('future timetable publication changes only dates from its effective start', async () => {
+   const current = (await request('student','schedule')).data.id;
+   const entry = {
+    group:'A', subgroup:1, day:'Четверг', title:'Базы данных (Практические)',
+    time:'13:00 — 14:30', room:'Future room',
+   };
+   const entries = [{...entry,week:'upper'},{...entry,week:'lower'}];
+   const {id} = (await db.query(
+    "INSERT INTO schedule_imports(checksum,entries,source_url,created_by) VALUES('future-version',$1,'https://example.org',4) RETURNING id",
+    [JSON.stringify(entries)],
+   )).rows[0];
+   const publish = date => request('coordinator','schedule/'+id+'/publish','POST',{effective_from:date});
+   assert.equal((await publish('2000-01-01')).status,400);
+   const published = await publish('2099-12-15');
+   assert.equal(published.status,200);
+   assert.equal(published.data.effective_from,'2099-12-15');
+   assert.equal((await publish('2099-12-15')).data.unchanged,true);
+   assert.equal((await publish('2099-12-16')).status,409);
+   assert.equal((await request('student','schedule')).data.id,current);
+
+   const journal = await request('teacher','offerings/1/journal-calendar?month=2099-12');
+   assert.equal(journal.status,200);
+   const slots = journal.data.classes.filter(item=>item.scheduled);
+   const before = slots.filter(item=>item.starts_at.slice(0,10)<'2099-12-15');
+   const after = slots.filter(item=>item.starts_at.slice(0,10)>='2099-12-15');
+   assert.ok(before.length > 0 && after.length > 0);
+   assert.ok(before.every(item=>item.room==='101'));
+   assert.ok(after.every(item=>item.room==='Future room'));
+   const archived = await request('teacher','offerings/1/journal-calendar/open','POST',{month:'2099-12',slot_key:before[0].slot_key});
+   assert.equal(archived.status,200);
+   assert.equal(archived.data.room,'101');
+   const upcoming = await request('teacher','offerings/1/journal-calendar/open','POST',{month:'2099-12',slot_key:after[0].slot_key});
+   assert.equal(upcoming.status,200);
+   assert.equal(upcoming.data.room,'Future room');
+  });
+  await t.test('publishing a changed timetable reconciles saved sessions without losing homework', async () => {
+   const month = '2099-12';
+   const before = await request('teacher','offerings/1/journal-calendar?month='+month);
+   const saved = before.data.classes.find(item=>!item.scheduled && item.room==='Future room');
+   assert.ok(saved);
+   const {id: homeworkId} = (await db.query(
+    "INSERT INTO homework(session_id,title,description,due_at) VALUES($1,'Keep homework','Example','2100-01-01') RETURNING id",
+    [saved.id],
+   )).rows[0];
+   const manual = await request('teacher','sessions','POST',{
+    offering_id:1, title:'Внеплановая пара', starts_at:'2099-12-17T19:00:00+03:00',
+   });
+   assert.equal(manual.status,200);
+
+   const entries = ['upper','lower'].map(week=>({
+    group:'A', subgroup:1, day:'Четверг', title:'Базы данных (Практические)',
+    time:'15:00 — 16:30', room:'New room', week,
+   }));
+   const {id} = (await db.query(
+    "INSERT INTO schedule_imports(checksum,entries,source_url,created_by) VALUES('timetable-conflict',$1,'https://example.org',4) RETURNING id",
+    [JSON.stringify(entries)],
+   )).rows[0];
+   const path = 'schedule/'+id+'/publish';
+   const date = {effective_from:'2099-12-15'};
+   const publish = body => request('coordinator',path,'POST',{...date,...body});
+
+   assert.equal((await publish({})).status,409);
+   const check = await publish({review:true});
+   assert.equal(check.status,200);
+   assert.deepEqual(check.data.conflicts.map(row=>row.id),[saved.id]);
+   const [conflict] = check.data.conflicts;
+   assert.equal(conflict.has_homework,true);
+   const target = conflict.candidates.find(item=>item.room==='New room');
+   assert.ok(target);
+   const decisions = {[saved.id]:target.slot_key};
+   assert.equal((await publish({review_token:'stale',decisions})).status,409);
+   assert.equal((await publish({review_token:check.data.review_token,decisions:{}})).status,400);
+   assert.equal((await db.query('SELECT published_at FROM schedule_imports WHERE id=$1',[id])).rows[0].published_at,null);
+
+   assert.equal((await publish({review_token:check.data.review_token,decisions})).status,200);
+   const after = await request('teacher','offerings/1/journal-calendar?month='+month);
+   assert.equal(after.status,200);
+   const moved = after.data.classes.find(item=>item.id===saved.id);
+   assert.equal(moved.room,'New room');
+   assert.equal(Date.parse(moved.starts_at),Date.parse(target.starts_at));
+   assert.equal(moved.schedule_slot_key,target.slot_key);
+   assert.equal(after.data.classes.filter(item=>item.slot_key===target.slot_key||item.schedule_slot_key===target.slot_key).length,1);
+   assert.equal(after.data.classes.find(item=>item.id===manual.data.id).title,'Внеплановая пара');
+   assert.equal((await db.query('SELECT session_id FROM homework WHERE id=$1',[homeworkId])).rows[0].session_id,saved.id);
+  });
+  await t.test('two subgroups at the same hour open two independent journals',async()=>{
+   const baseEntry = {
+    group:'A', week:'upper', day:'Четверг', title:'Базы данных (Практические)', time:'09:00 — 10:30',
+   };
+   const entries = [
+    {...baseEntry,subgroup:1,room:'Hall 1'},
+    {...baseEntry,subgroup:2,room:'Hall 2'},
+    {...baseEntry,group:'B',subgroup:1,room:'Hall 1'},
+   ];
+   await db.query(
+    `INSERT INTO schedule_imports(checksum,entries,source_url,created_by,published_at,effective_from)
+     VALUES('separate-journals',$1,'https://example.org',4,now(),'2098-12-01')`,[JSON.stringify(entries)],
+   );
+   const month = '2098-12';
+   const path = 'offerings/1/journal-calendar';
+   const calendar = await request('teacher',path+'?month='+month);
+   assert.equal(calendar.status,200);
+   const slots = calendar.data.classes.filter(s=>s.scheduled);
+   const sameHour = slots.filter(s=>s.starts_at===slots[0].starts_at);
+   assert.equal(sameHour.length,2);
+   assert.deepEqual(sameHour.map(s=>s.schedule_audience),[
+    [{group:'A',subgroup:1},{group:'B',subgroup:1}],
+    [{group:'A',subgroup:2}],
+   ]);
+   const open = slot => request('teacher',path+'/open','POST',{month,slot_key:slot.slot_key});
+   const created = await Promise.all(sameHour.map(open));
+   assert.ok(created.every(r=>r.status===200));
+   assert.notEqual(created[0].data.id,created[1].data.id);
+   assert.equal((await open(sameHour[0])).data.id,created[0].data.id);
+   const reopened = await request('teacher',path+'?month='+month);
+   const sameDate = reopened.data.classes.filter(s=>Date.parse(s.starts_at)===Date.parse(slots[0].starts_at));
+   assert.deepEqual(sameDate.map(s=>s.room).sort(),['Hall 1','Hall 2']);
+   assert.ok(sameDate.every(s=>!s.scheduled && s.schedule_audience.length));
   });
   await t.test('portal deadlines still work when assistant service is stopped',async()=>{
    children[0].kill('SIGTERM');await new Promise(r=>children[0].once('exit',r));

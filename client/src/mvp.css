@@ -105,6 +105,7 @@
 .attendance-session-list { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
 .attendance-session-list button { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid #dbe5f5; background: #fff; color: #16325c; border-radius: 12px; }
 .attendance-session-list button[aria-pressed="true"] { border-color: #0754ed; background: #eaf1ff; }
+.attendance-session-list button small { display: block; }
 .attendance-session-list time { font-weight: 650; color: #0754ed; }
 @media(max-width:540px) {
  .attendance-calendar { padding: 12px; }

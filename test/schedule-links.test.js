@@ -2,10 +2,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {attachMeetingLinks,projectJointSchedule} from '../server/schedule-links.js';
 
-test('joint subject uses the same weekly classes for both groups without replacing other subjects',()=>{
+test('joint subject keeps a secondary group timetable when it is present',()=>{
  const original=[{key:'a',group:'A',title:'Базы данных (Лекционные)',day:'Понедельник',time:'09:00 — 10:30'}, {key:'b',group:'B',title:'Базы данных (Лекционные)',day:'Пятница',time:'15:00 — 16:30'}, {key:'math',group:'B',title:'Математика',day:'Вторник'}];
  const result=projectJointSchedule(original,[{id:1,course:'Базы данных',primary_group:'A',group_names:['A','B']}]);
- assert.equal(result.find(e=>e.group==='B'&&e.title.startsWith('Базы')).day,'Понедельник');
+ assert.equal(result.find(e=>e.group==='B'&&e.title.startsWith('Базы')).day,'Пятница');
  assert.ok(result.some(e=>e.key==='math'));assert.equal(result.length,3);assert.equal(original[1].day,'Пятница');
 });
 

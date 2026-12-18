@@ -1,5 +1,5 @@
 import {pool,transaction} from './db.js';
-import {fail,number,text,json,instant,webUrl,offering,readAccess,notify} from './mvp-utils.js';
+import {fail,number,text,json,instant,webUrl,offering,readAccess,notify,homeworkHistoryAccess} from './mvp-utils.js';
 const student=u=>['student','headman'].includes(u.role);
 const visible="(a.event_id IS NULL OR EXISTS(SELECT 1 FROM calendar_events e WHERE e.id=a.event_id AND e.status='published'))";
 async function getAssessment(u,id,write=false,c=pool){
@@ -32,9 +32,42 @@ export async function assessments(req,u){
   const debts=(await pool.query(`SELECT d.id,d.student_id,d.offering_id,d.reason,d.assessment_id,u.name student,c.title course FROM debts d JOIN users u ON u.id=d.student_id JOIN offerings o ON o.id=d.offering_id JOIN courses c ON c.id=o.course_id WHERE NOT d.closed AND ($2='coordinator' OR o.teacher_id=$1) AND ($3::int IS NULL OR o.id=$3) AND NOT EXISTS(SELECT 1 FROM assessment_results r WHERE r.assessment_id=d.assessment_id AND r.student_id=d.student_id AND r.decision='accepted') ORDER BY c.title,u.name,d.id`,[u.id,u.role,oid?number(oid):null])).rows;
   return {generated_at:new Date().toISOString(),priorities:sections.filter(a=>a.review>0),upcoming:sections.filter(a=>new Date(a.due_at)>=new Date()).slice(0,10),works:sections,debts};
  }
- if(path==='/api/assessments'&&req.method==='GET')return (await pool.query(`SELECT a.*,c.title course,h.session_id,s.title session_title,s.starts_at session_starts_at,(SELECT row_to_json(r) FROM assessment_results r WHERE r.assessment_id=a.id AND r.student_id=$1) result,
- CASE WHEN $2='coordinator' OR o.teacher_id=$1 THEN (SELECT json_build_object('submitted',count(*) FILTER(WHERE r.submitted_at IS NOT NULL),'accepted',count(*) FILTER(WHERE r.decision='accepted'),'review',count(*) FILTER(WHERE r.decision='submitted')) FROM assessment_results r WHERE r.assessment_id=a.id) END totals
- FROM assessments a LEFT JOIN homework h ON h.id=a.homework_id LEFT JOIN sessions s ON s.id=h.session_id JOIN offerings o ON o.id=a.offering_id JOIN courses c ON c.id=o.course_id WHERE ${readAccess} AND ${visible} ORDER BY a.due_at DESC,a.id DESC`,[u.id,u.role])).rows;
+ if (path === '/api/assessments' && req.method === 'GET') {
+  const result = await pool.query(`
+   WITH visible_work AS (
+    SELECT a.*, c.title AS course, h.session_id, s.title AS session_title,
+           s.starts_at AS session_starts_at, row_to_json(r) AS result,
+           r.points AS earned_points,
+           CASE WHEN ${readAccess} THEN 'current' ELSE 'history' END AS access,
+           CASE WHEN $2='coordinator' OR o.teacher_id=$1 THEN (
+            SELECT json_build_object(
+             'submitted', count(*) FILTER (WHERE ar.submitted_at IS NOT NULL),
+             'accepted', count(*) FILTER (WHERE ar.decision='accepted'),
+             'review', count(*) FILTER (WHERE ar.decision='submitted')
+            )
+            FROM assessment_results ar WHERE ar.assessment_id=a.id
+           ) END AS totals
+    FROM assessments a
+    LEFT JOIN homework h ON h.id=a.homework_id
+    LEFT JOIN sessions s ON s.id=h.session_id
+    LEFT JOIN assessment_results r ON r.assessment_id=a.id AND r.student_id=$1
+    JOIN offerings o ON o.id=a.offering_id
+    JOIN courses c ON c.id=o.course_id
+    WHERE (${readAccess} OR (a.kind='homework' AND ${homeworkHistoryAccess})) AND ${visible}
+   )
+   SELECT visible_work.*,
+          CASE WHEN $2 IN ('student','headman') AND access='current' THEN
+           json_build_object(
+            'points', sum(earned_points) FILTER (WHERE access='current') OVER by_offering,
+            'maximum', sum(max_points) FILTER (WHERE access='current' AND earned_points IS NOT NULL) OVER by_offering
+           )
+          END AS offering_points
+   FROM visible_work
+   WINDOW by_offering AS (PARTITION BY offering_id)
+   ORDER BY due_at DESC, id DESC
+  `, [u.id, u.role]);
+  return result.rows;
+ }
  if(path==='/api/assessments'&&req.method==='POST'){
   const b=await json(req),o=await offering(u,b.offering_id,true);
   if(!['exam','test'].includes(b.kind))throw fail(400,'Выберите экзамен или контрольную');
@@ -58,7 +91,9 @@ export async function assessments(req,u){
    if(!student(u))throw fail(403,'Работу сдаёт студент');const b=await json(req),answer=String(b.answer||'').trim(),link=webUrl(b.url);
    if(answer.length>12000)throw fail(400,'Ответ слишком длинный');if(!answer&&!link)throw fail(400,'Добавьте ответ или ссылку на работу');
    return transaction(async c=>{
-    await c.query('SELECT id FROM assessments WHERE id=$1 FOR UPDATE',[id]);await getAssessment(u,id,false,c);
+    await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[u.id]);
+    await c.query('SELECT id FROM assessments WHERE id=$1 FOR UPDATE',[id]);
+    await getAssessment(u,id,false,c);
     const previous=(await c.query('SELECT * FROM assessment_results WHERE assessment_id=$1 AND student_id=$2 FOR UPDATE',[id,u.id])).rows[0];
     if(previous?.decision==='accepted')throw fail(409,'Работа уже принята');
     const r=(await c.query(`INSERT INTO assessment_results(assessment_id,student_id,answer,url,submitted_at) VALUES($1,$2,$3,$4,now()) ON CONFLICT(assessment_id,student_id) DO UPDATE SET answer=EXCLUDED.answer,url=EXCLUDED.url,submitted_at=now(),decision='submitted',points=NULL,grade=NULL,feedback='',reviewed_by=NULL,reviewed_at=NULL,version=assessment_results.version+1 RETURNING *`,[id,u.id,answer,link])).rows[0];

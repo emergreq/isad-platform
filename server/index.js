@@ -1,3 +1,4 @@
+import { currentHomeworkAccess, homeworkHistoryAccess } from "./mvp-utils.js";
 import {assistantRouting} from './assistant-routing.js';
 import {assessments} from './assessments.js';
 import {notifyProjectMatches} from './project-interests.js';
@@ -133,25 +134,37 @@ async function main(req, res) {
         [u.id, u.role],
       )
     ).rows;
-  if (req.method === "GET" && p === "/api/homework")
-    return (
-      await pool.query(
-        `SELECT h.*,s.title session_title,c.title course, EXISTS(SELECT 1 FROM homework_done d WHERE d.homework_id=h.id AND d.user_id=$1) done FROM homework h JOIN sessions s ON s.id=h.session_id JOIN offerings o ON o.id=s.offering_id JOIN courses c ON c.id=o.course_id WHERE ${access} ORDER BY h.due_at`,
-        [u.id, u.role],
-      )
-    ).rows;
-  if (req.method === "POST" && /^\/api\/homework\/\d+\/done$/.test(p)) {
-    const id = number(p.split("/")[3]);
-    const found = await pool.query(
-      `SELECT h.id FROM homework h JOIN sessions s ON s.id=h.session_id JOIN offerings o ON o.id=s.offering_id WHERE h.id=$3 AND ${access}`,
-      [u.id, u.role, id],
-    );
-    if (!found.rowCount) throw fail(404, "Задание не найдено");
-    await pool.query(
-      "INSERT INTO homework_done VALUES($1,$2) ON CONFLICT DO NOTHING",
-      [id, u.id],
-    );
-    return { ok: true };
+  if (req.method === "GET" && p === "/api/homework") {
+    const result = await pool.query(`
+      SELECT h.*, s.title AS session_title, c.title AS course,
+             CASE WHEN ${access} THEN 'current' ELSE 'history' END AS access,
+             EXISTS(SELECT 1 FROM homework_done d WHERE d.homework_id=h.id AND d.user_id=$1) AS done
+      FROM homework h JOIN sessions s ON s.id=h.session_id
+      JOIN offerings o ON o.id=s.offering_id JOIN courses c ON c.id=o.course_id
+      WHERE ${access} OR ${homeworkHistoryAccess}
+      ORDER BY h.due_at
+    `, [u.id, u.role]);
+    return result.rows;
+  }
+  const doneRoute = p.match(/^\/api\/homework\/(\d+)\/done$/);
+  if (doneRoute && ["POST", "DELETE"].includes(req.method)) {
+    if (!["student", "headman"].includes(u.role)) throw fail(403, "Отметка доступна студенту");
+    const homeworkId = number(doneRoute[1]);
+    return transaction(async (c) => {
+      await c.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [u.id]);
+      const allowed = await c.query(`
+        SELECT 1 FROM homework h JOIN sessions s ON s.id=h.session_id
+        JOIN offerings o ON o.id=s.offering_id
+        WHERE h.id=$2 AND ${currentHomeworkAccess}
+      `, [u.id, homeworkId]);
+      if (!allowed.rowCount) throw fail(404, "Задание не найдено или доступно только для просмотра");
+      if (req.method === "POST") {
+        await c.query("INSERT INTO homework_done(homework_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING", [homeworkId, u.id]);
+      } else {
+        await c.query("DELETE FROM homework_done WHERE homework_id=$1 AND user_id=$2", [homeworkId, u.id]);
+      }
+      return { ok: true };
+    });
   }
   if (req.method === "GET" && p === "/api/materials")
     return (

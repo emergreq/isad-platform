@@ -12,7 +12,7 @@ export function teacherScheduleEntries(source,offerings,{offeringId='',week='upp
   const entries=(source?.entries||[]).filter(e=>names.includes(e.group)&&e.week===week&&courseKey(e.title)===courseKey(o.title));
   entries.sort((a,b)=>Number(b.group===o.group_name)-Number(a.group===o.group_name));
   for(const e of entries){
-   const key=JSON.stringify([o.id,e.day,e.time,e.title.trim().toLocaleLowerCase('ru'),names.length>1?'':e.room||'']);
+   const key=JSON.stringify([o.id,e.day,e.time,e.title.trim().toLocaleLowerCase('ru'),e.room||'']);
    const previous=merged.get(key);
    if(previous){if(!previous.meeting_url&&e.meeting_url)previous.meeting_url=e.meeting_url;continue;}
    merged.set(key,{...e,key:'teaching:'+key,group_names:names,group_label:teachingGroupLabel(o),offering_id:o.id});

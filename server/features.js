@@ -1,3 +1,6 @@
+import { publishSchedule } from "./schedule-reconciliation.js";
+import { activeSchedule } from "./schedule-publications.js";
+import { captureMaterialVersion } from "./material-versions.js";
 import ExcelJS from "exceljs";
 import {instant,notify} from './mvp-utils.js';
 import {moveSession} from './reschedule.js';
@@ -126,6 +129,38 @@ async function json(req) {
     throw error(400, "Некорректный запрос");
   }
 }
+async function endMembership(c, userId, groupId, start, end) {
+  const r = await c.query(
+    "UPDATE memberships SET ends_on=$1 WHERE user_id=$2 AND group_id=$3 AND starts_on=$4 RETURNING *",
+    [end, userId, groupId, start],
+  );
+  if (!r.rowCount) throw error(404, "Членство не найдено");
+  const uncovered = await rows(
+    `SELECT a.id, a.starts_on > $3::date AS future
+     FROM headman_assignments a
+     WHERE a.user_id = $1 AND a.group_id = $2
+       AND NOT EXISTS (
+         SELECT 1 FROM memberships m
+         WHERE m.user_id = a.user_id AND m.group_id = a.group_id
+           AND daterange(m.starts_on, m.ends_on, '[]')
+               @> daterange(a.starts_on, a.ends_on, '[]')
+       )`,
+    [userId, groupId, end],
+    c,
+  );
+  if (uncovered.some((assignment) => assignment.future)) {
+    throw error(409, "Сначала отмените будущее назначение старосты в этой группе");
+  }
+  if (uncovered.length) {
+    await c.query(
+      "UPDATE headman_assignments SET ends_on=$1 WHERE id=ANY($2::int[])",
+      [end, uncovered.map((assignment) => assignment.id)],
+    );
+  }
+
+  return r.rows[0];
+}
+
 export async function features(req, res, u) {
   const location = new URL(req.url, "http://localhost"),
     p = location.pathname,
@@ -308,6 +343,55 @@ export async function features(req, res, u) {
       return { ok: true };
     });
   }
+  if (method === "POST" && p === "/api/memberships/transfer") {
+    admin(u);
+    const b = await json(req);
+    const userId = id(b.user_id);
+    const from = id(b.group_id);
+    const to = id(b.target_group_id);
+    const start = day(b.starts_on);
+    const transferOn = day(b.transfer_on);
+    if (from === to) throw error(400, "Выберите другую группу");
+    if (transferOn <= start) throw error(400, "Перевод должен быть позже начала членства");
+
+    return transaction(async (c) => {
+      const [student] = await rows(
+        "SELECT id FROM users WHERE id=$1 AND role IN ('student','headman') AND disabled_at IS NULL FOR UPDATE",
+        [userId], c,
+      );
+      if (!student) throw error(404, "Действующий студент не найден");
+      const [source] = await rows(
+        `SELECT * FROM memberships
+         WHERE user_id=$1 AND group_id=$2 AND starts_on=$3
+           AND msk_today() <@ daterange(starts_on, ends_on, '[]')
+           AND $4::date >= msk_today()
+           AND (ends_on IS NULL OR ends_on >= $4::date-1)`,
+        [userId, from, start, transferOn], c,
+      );
+      if (!source) throw error(409, "Выберите действующее членство и дату перевода без разрыва между группами");
+      if (!(await rows("SELECT 1 FROM groups WHERE id=$1", [to], c)).length) {
+        throw error(404, "Новая группа не найдена");
+      }
+      const [conflict] = await rows(
+        `SELECT 1 FROM memberships
+         WHERE user_id=$1 AND (group_id, starts_on) <> ($2::int, $3::date)
+           AND daterange(starts_on, ends_on, '[]') && daterange($4::date, NULL, '[]')`,
+        [userId, from, start, transferOn], c,
+      );
+      if (conflict) throw error(409, "С этой даты у студента уже есть другое членство");
+      const [{last_day: lastDay}] = await rows("SELECT ($1::date - 1)::text AS last_day", [transferOn], c);
+      const ended = await endMembership(c, userId, from, start, lastDay);
+      const [created] = await rows(
+        "INSERT INTO memberships(user_id, group_id, starts_on) VALUES($1,$2,$3) RETURNING *",
+        [userId, to, transferOn], c,
+      );
+      await c.query(
+        "INSERT INTO audit_events(actor_id,object_type,object_id,action,detail) VALUES($1,'membership',$2,'transfer',$3)",
+        [u.id, userId, JSON.stringify({before: source, ended, created})],
+      );
+      return {ended, created};
+    });
+  }
   if (method === "POST" && p === "/api/memberships/end") {
     admin(u);
     const b = await json(req),
@@ -318,34 +402,7 @@ export async function features(req, res, u) {
       await c.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [
         id(b.user_id),
       ]);
-      const r = await c.query(
-        "UPDATE memberships SET ends_on=$1 WHERE user_id=$2 AND group_id=$3 AND starts_on=$4 RETURNING *",
-        [end, b.user_id, id(b.group_id), start],
-      );
-      if (!r.rowCount) throw error(404, "Членство не найдено");
-      const uncovered = await rows(
-        `SELECT a.id, a.starts_on > $3::date AS future
-         FROM headman_assignments a
-         WHERE a.user_id = $1 AND a.group_id = $2
-           AND NOT EXISTS (
-             SELECT 1 FROM memberships m
-             WHERE m.user_id = a.user_id AND m.group_id = a.group_id
-               AND daterange(m.starts_on, m.ends_on, '[]')
-                   @> daterange(a.starts_on, a.ends_on, '[]')
-           )`,
-        [b.user_id, id(b.group_id), end],
-        c,
-      );
-      if (uncovered.some((assignment) => assignment.future)) {
-        throw error(409, "Сначала отмените будущее назначение старосты в этой группе");
-      }
-      if (uncovered.length) {
-        await c.query(
-          "UPDATE headman_assignments SET ends_on=$1 WHERE id=ANY($2::int[])",
-          [end, uncovered.map((assignment) => assignment.id)],
-        );
-      }
-      return r.rows[0];
+      return endMembership(c, id(b.user_id), id(b.group_id), start, end);
     });
   }
   if (method === "POST" && p === "/api/courses") {
@@ -392,22 +449,21 @@ export async function features(req, res, u) {
   }
   if (method === "POST" && p === "/api/sessions") {
     const b = await json(req);
-    await offering(u, b.offering_id);
-    return (
-      await rows(
+    return transaction(async (c) => {
+      await c.query("SELECT pg_advisory_xact_lock_shared(882416)");
+      const o = await offering(u, b.offering_id, c);
+      const [created] = await rows(
         "INSERT INTO sessions(offering_id,title,starts_at,room) VALUES($1,$2,$3,$4) RETURNING *",
-        [
-          b.offering_id,
-          text(b.title, 200),
-          date(b.starts_at),
-          String(b.room || "").slice(0, 200),
-        ],
-      )
-    )[0];
+        [o.id, text(b.title, 200), date(b.starts_at), String(b.room || "").slice(0, 200)],
+        c,
+      );
+      return created;
+    });
   }
   if (method === "PATCH" && (m = match(/^\/api\/sessions\/(\d+)$/))) {
     const b = await json(req);
     return transaction(async (c) => {
+      await c.query("SELECT pg_advisory_xact_lock_shared(882416)");
       await c.query("SELECT id FROM sessions WHERE id=$1 FOR UPDATE", [
         id(m[1]),
       ]);
@@ -483,18 +539,6 @@ export async function features(req, res, u) {
       await notify(c,s.offering_id,`homework-update:${h.id}:${Date.now()}`,'Изменено задание: '+updated.title,'Проверьте условие и срок','homework',h.id);
       return updated;
     });
-  }
-  if (method === "DELETE" && (m = match(/^\/api\/homework\/(\d+)\/done$/))) {
-    const h = (
-      await rows("SELECT session_id FROM homework WHERE id=$1", [id(m[1])])
-    )[0];
-    if (!h) throw error(404, "ДЗ не найдено");
-    await session(u, h.session_id);
-    await pool.query(
-      "DELETE FROM homework_done WHERE homework_id=$1 AND user_id=$2",
-      [m[1], u.id],
-    );
-    return { ok: true };
   }
   if (method === "GET" && (m = match(/^\/api\/sessions\/(\d+)\/roster$/))) {
     const s = await session(u, m[1], "write");
@@ -754,10 +798,7 @@ export async function features(req, res, u) {
           c,
         )
       )[0];
-      await c.query(
-        "INSERT INTO material_history(material_id,version,title,url,changed_by) VALUES($1,$2,$3,$4,$5)",
-        [x.id, x.version, x.title, x.url, u.id],
-      );
+      await captureMaterialVersion(c, x.id, u.id);
       return x;
     });
   }
@@ -773,10 +814,7 @@ export async function features(req, res, u) {
       )[0];
       if (!old) throw error(404, "Материал не найден");
       await offering(u, old.offering_id, c);
-      await c.query(
-        "INSERT INTO material_history(material_id,version,title,url,changed_by) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
-        [old.id, old.version, old.title, old.url, u.id],
-      );
+      await captureMaterialVersion(c, old.id, u.id);
       const x = (
         await rows(
           "UPDATE materials SET title=$1,url=$2,version=version+1,updated_at=now() WHERE id=$3 RETURNING *",
@@ -784,10 +822,7 @@ export async function features(req, res, u) {
           c,
         )
       )[0];
-      await c.query(
-        "INSERT INTO material_history(material_id,version,title,url,changed_by) VALUES($1,$2,$3,$4,$5)",
-        [x.id, x.version, x.title, x.url, u.id],
-      );
+      await captureMaterialVersion(c, x.id, u.id);
       return x;
     });
   }
@@ -824,12 +859,7 @@ export async function features(req, res, u) {
     });
   }
   if (method === "GET" && p === "/api/schedule") {
-    const s = (
-      await rows(
-        "SELECT id,entries,source_url,published_at FROM schedule_imports WHERE published_at IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 1",
-      )
-    )[0];
-    return s || { entries: [], source_url: SOURCE_URL, published_at: null };
+    return await activeSchedule() || { entries: [], source_url: SOURCE_URL, published_at: null };
   }
   if (method === "POST" && p === "/api/schedule/preview") {
     admin(u);
@@ -849,26 +879,7 @@ export async function features(req, res, u) {
   }
   if (method === "POST" && (m = match(/^\/api\/schedule\/(\d+)\/publish$/))) {
     admin(u);
-    return transaction(async (c) => {
-      await c.query("SELECT pg_advisory_xact_lock(882416)");
-      const s = (
-        await rows("SELECT * FROM schedule_imports WHERE id=$1", [id(m[1])], c)
-      )[0];
-      if (!s) throw error(404, "Предпросмотр не найден");
-      const existing = (
-        await rows(
-          "SELECT id FROM schedule_imports WHERE checksum=$1 AND published_at IS NOT NULL",
-          [s.checksum],
-          c,
-        )
-      )[0];
-      if (existing) return { id: existing.id, unchanged: true };
-      await c.query(
-        "UPDATE schedule_imports SET published_at=now() WHERE id=$1",
-        [s.id],
-      );
-      return { id: s.id, ok: true };
-    });
+    return publishSchedule(id(m[1]), u.id, await json(req));
   }
   if (
     method === "GET" &&
@@ -1018,14 +1029,24 @@ export async function features(req, res, u) {
   if (method === "GET" && (m = match(/^\/api\/materials\/(\d+)\/history$/))) {
     const a = (
       await rows(
-        "SELECT m.id FROM materials m JOIN offerings o ON o.id=m.offering_id WHERE m.id=$1 AND ($3='coordinator' OR o.teacher_id=$2 OR EXISTS(SELECT 1 FROM memberships x WHERE offering_has_group(o.id,x.group_id) AND x.user_id=$2 AND x.starts_on<=CURRENT_DATE AND (x.ends_on IS NULL OR x.ends_on>=CURRENT_DATE)))",
+        "SELECT m.id FROM materials m JOIN offerings o ON o.id=m.offering_id WHERE m.id=$1 AND (($3='coordinator' OR o.teacher_id=$2) OR (m.published AND EXISTS(SELECT 1 FROM memberships x WHERE offering_has_group(o.id,x.group_id) AND x.user_id=$2 AND x.starts_on<=CURRENT_DATE AND (x.ends_on IS NULL OR x.ends_on>=CURRENT_DATE))))",
         [id(m[1]), u.id, u.role],
       )
     )[0];
     if (!a) throw error(404, "Материал не найден");
     return rows(
-      "SELECT h.*,u.name actor FROM material_history h JOIN users u ON u.id=h.changed_by WHERE material_id=$1 ORDER BY version DESC",
-      [m[1]],
+      `SELECT h.id,h.material_id,h.version,h.title,h.url,h.changed_by,h.created_at,
+              u.name AS actor,h.snapshot,
+              CASE WHEN h.snapshot IS NOT NULL THEN COALESCE((
+                SELECT json_agg(json_build_object('id', f.id, 'name', f.original_name) ORDER BY f.created_at, f.id)
+                FROM material_version_files vf JOIN stored_files f ON f.id=vf.file_id
+                WHERE vf.material_history_id=h.id
+              ), '[]'::json) END AS files
+       FROM material_history h JOIN users u ON u.id=h.changed_by
+       JOIN materials m ON m.id=h.material_id JOIN offerings o ON o.id=m.offering_id
+       WHERE h.material_id=$1 AND ($3='coordinator' OR o.teacher_id=$2 OR h.snapshot->>'published'='true')
+       ORDER BY h.version DESC`,
+      [m[1],u.id,u.role],
     );
   }
   return NO_ROUTE;

@@ -236,11 +236,11 @@ function App() {
   const searchRef = useRef(null);
   const [routeKey,setRouteKey]=useState(location.hash);
   useDeepFocus(data.projects,routeKey);
-  const scheduleWeek=useRef(null);scheduleWeek.current=data.schedule?.week_from;
+  const scheduleDate=useRef(null);scheduleDate.current=data.schedule?.as_of;
   const latestNotification=useRef('');latestNotification.current=String(data.notifications?.[0]?.id||'');
   useEffect(()=>{
     if(!me)return;let stopped=false;
-    const refresh=async()=>{if(document.hidden)return;try{const previousLatest=latestNotification.current;const notifications=await api('notifications');if(!stopped)setData(d=>({...d,notifications}));const day=new Date(Date.now()+3*3600000);const monday=new Date(Date.UTC(day.getUTCFullYear(),day.getUTCMonth(),day.getUTCDate()-((day.getUTCDay()||7)-1))).toISOString().slice(0,10);if((scheduleWeek.current&&scheduleWeek.current!==monday)||String(notifications[0]?.id||'')!==previousLatest){const [schedule,coursework,debts,retakes,registrations]=await Promise.all([api('schedule'),api('coursework'),api('debts'),api('retakes'),api('registrations')]);if(!stopped)setData(d=>({...d,schedule,coursework,debts,retakes,registrations}));}}catch{}};
+    const refresh=async()=>{if(document.hidden)return;try{const previousLatest=latestNotification.current;const notifications=await api('notifications');if(!stopped)setData(d=>({...d,notifications}));const today=moscowDay(Date.now());if((scheduleDate.current&&scheduleDate.current!==today)||String(notifications[0]?.id||'')!==previousLatest){const [schedule,coursework,debts,retakes,registrations]=await Promise.all([api('schedule'),api('coursework'),api('debts'),api('retakes'),api('registrations')]);if(!stopped)setData(d=>({...d,schedule,coursework,debts,retakes,registrations}));}}catch{}};
     const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);
     return()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[me?.id]);
@@ -368,7 +368,7 @@ function App() {
   };
   const courses = [...new Map((data.offerings || []).map(x => [x.title, x])).values()];
   const railDeadlines = weeklyOverview?.deadlines || [];
-  const pending = (data.homework || []).filter(x => !x.done).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+  const pending = (data.homework || []).filter(x => x.access === "current" && !x.done).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
   const searchRows = query.trim() ? [
     ...menu.map(([id, title]) => ({ id: `page-${id}`, title, kind: "Раздел", page: id })),
     ...(data.materials || []).map(x => ({ id: `material-${x.id}`, title: x.title, detail: x.course, kind: "Материал", page: "materials", course: x.course })),
@@ -1043,6 +1043,44 @@ function Admin({ directory = {}, offerings = [], edit, mutate, curation }) {
     ),
     groups = (directory.groups || []).map((g) => option(g.id, g.name)),
     courses = (directory.courses || []).map((c) => option(c.id, c.title));
+  const today = moscowDay(Date.now());
+
+  function transfer(membership) {
+    const student = (directory.users || []).find((user) => user.id === membership.user_id);
+    const source = groups.find((group) => group.value === membership.group_id);
+    const targets = groups.filter((group) => group.value !== membership.group_id);
+    edit(
+      `Перевести студента · ${student.name}`,
+      [
+        { name: "target_group_id", label: "Новая группа", options: targets },
+        field("transfer_on", "Дата перевода", "date"),
+      ],
+      async (values) => {
+        const start = membership.starts_on.slice(0, 10);
+        if (values.transfer_on < today || values.transfer_on <= start) {
+          throw Error("Выберите дату не раньше сегодняшней и позже начала членства");
+        }
+        const target = targets.find((group) => String(group.value) === String(values.target_group_id));
+        const lastDay = new Date(values.transfer_on + "T00:00:00Z");
+        lastDay.setUTCDate(lastDay.getUTCDate() - 1);
+        const lastDate = lastDay.toISOString().slice(0, 10);
+        const formatDate = (date) => date.split("-").reverse().join(".");
+        const headmanNote = (directory.headmen || []).some((item) =>
+          item.user_id === membership.user_id && item.group_id === membership.group_id &&
+          item.starts_on <= lastDate && (!item.ends_on || item.ends_on > lastDate),
+        ) ? `\nПолномочия старосты в прежней группе закончатся ${formatDate(lastDate)}.` : "";
+        if (!window.confirm(
+          `Перевести ${student.name} из ${source.label} в ${target.label} с ${formatDate(values.transfer_on)}?\nПоследний день в прежней группе — ${formatDate(lastDate)}.${headmanNote}`,
+        )) return false;
+        return mutate("memberships/transfer", {
+          user_id: membership.user_id,
+          group_id: membership.group_id,
+          starts_on: start,
+          ...values,
+        });
+      },
+    );
+  }
   return (
     <>
       <div className="toolbar">
@@ -1168,6 +1206,12 @@ function Admin({ directory = {}, offerings = [], edit, mutate, curation }) {
                   : "действует"}
               </span>
             </div>
+            {m.starts_on.slice(0, 10) <= today &&
+              (!m.ends_on || m.ends_on.slice(0, 10) >= today) &&
+              groups.length > 1 &&
+              (directory.users || []).some((user) => user.id === m.user_id) && (
+                <button className="link" onClick={() => transfer(m)}>Перевести</button>
+              )}
             {!m.ends_on && (
               <button
                 className="link"

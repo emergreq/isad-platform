@@ -12,11 +12,17 @@ const when=v=>new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'
 export default function AssessmentBook({api,offerings=[],staff,onChanged,newHomework,courseworkHeader,courseworks=[],allOfferings=[],subjectFilter='',onSubjectChange,studyWeek,onWeekChange}){
  const [items,setItems]=useState([]),[error,setError]=useState(''),[editor,setEditor]=useState(null),[busy,setBusy]=useState(false),[rows,setRows]=useState([]),[group,setGroup]=useState(''),[query,setQuery]=useState('');
  const [activeType,setActiveType]=useState('homework');
+ const [archive,setArchive]=useState(false);
+ const currentItems = items.filter(item => item.access === 'current');
+ const historicalItems = items.filter(item => item.access === 'history');
+ const pointsByOffering = new Map(
+  currentItems.filter(item => item.offering_points).map(item => [item.offering_id, item]),
+ );
  const focus=location.hash.split('/')[1]?.split('?')[0]||'';
  const handledFocus=useRef('');
- useEffect(()=>{const target=items.find(a=>'assessment-'+a.id===focus);if(target&&handledFocus.current!==focus){handledFocus.current=focus;setActiveType(target.kind);onWeekChange(weekRange(new Date(new Date(target.due_at).getTime()+3*3600000).toISOString().slice(0,10)).from);onSubjectChange(subjectKey(target,allOfferings));setQuery('');}},[focus,items,allOfferings]);
+ useEffect(()=>{const target=items.find(a=>'assessment-'+a.id===focus);if(target&&handledFocus.current!==focus){handledFocus.current=focus;setArchive(target.access==='history');setActiveType(target.kind);onWeekChange(weekRange(new Date(new Date(target.due_at).getTime()+3*3600000).toISOString().slice(0,10)).from);onSubjectChange(subjectKey(target,allOfferings));setQuery('');}},[focus,items,allOfferings]);
  const scopedOfferings=offerings.filter(o=>matchesSubject({offering_id:o.id,course:o.course||o.title},subjectFilter,allOfferings));
- useDeepFocus(items,subjectFilter+query+activeType+studyWeek);
+ useDeepFocus(items,subjectFilter+query+activeType+studyWeek+archive);
  const load=()=>api('assessments').then(setItems).catch(e=>setError(e.message));
  useEffect(()=>{load();},[api]);
  async function open(a){setError('');setGroup('');setRows([]);setEditor({mode:staff?'review':'submit',a});if(staff){setBusy(true);try{setRows((await api(`assessments/${a.id}/roster`)).map(r=>({...r,student_id:r.id,changed:false})));}catch(e){setError(e.message);}finally{setBusy(false);}}}
@@ -30,17 +36,51 @@ export default function AssessmentBook({api,offerings=[],staff,onChanged,newHome
   setEditor(null);await load();await onChanged?.();
  }catch(e){setError(e.message);}finally{setBusy(false);}}
  return <section className="assessment-book">
+ {!staff && <div className="teaching-tabs" aria-label="Доступ к работам">
+  <button type="button" aria-pressed={!archive} onClick={() => setArchive(false)}>Текущие</button>
+  <button type="button" aria-pressed={archive} onClick={() => setArchive(true)}>История после перевода</button>
+ </div>}
+ {archive && !staff ? <section aria-label="История после перевода">
+  {error && <p className="error" role="alert">{error}</p>}
+  <div className="cards assessment-list">
+   {historicalItems.map(a => <article key={a.id} id={'assessment-'+a.id}>
+    <div className="meta">{a.course} · Срок {when(a.due_at)}</div>
+    <h3>{a.title}</h3>
+    {a.description && <p>{a.description}</p>}
+    <p>
+     <b>{states[a.result?.decision] || 'Не отправлено'}</b>
+     {a.result?.points != null && <> · {a.result.points} из {a.max_points} баллов</>}
+     {a.result?.grade != null && <> · Оценка {a.result.grade}</>}
+    </p>
+    {a.result?.answer && <details><summary>Мой ответ</summary><p className="multiline">{a.result.answer}</p></details>}
+    {a.result?.url && <a href={a.result.url} target="_blank" rel="noreferrer">Ссылка на работу ↗</a>}
+    {a.result?.feedback && <p className="assessment-feedback">{a.result.feedback}</p>}
+   </article>)}
+  </div>
+  {!historicalItems.length && <p className="empty">В истории пока нет заданий</p>}
+ </section> : <>
+ {!staff && pointsByOffering.size > 0 && <section aria-label="Баллы по предметам">
+  <h3>Баллы за проверенные работы</h3>
+  <ul>
+   {[...pointsByOffering.values()].map(item => <li key={item.offering_id}>
+    {item.course}{item.offering_points.points == null
+     ? ' · Пока нет выставленных баллов'
+     : ' · '+item.offering_points.points+' из '+item.offering_points.maximum+' баллов'}
+   </li>)}
+  </ul>
+ </section>}
  <div className="teaching-tabs assessment-tabs" role="tablist" aria-label="Тип работы">{workTabs.map(([kind,label],index)=><button type="button" role="tab" key={kind} id={'work-tab-'+kind} aria-controls="work-results" aria-selected={activeType===kind} tabIndex={activeType===kind?0:-1} onClick={()=>setActiveType(kind)} onKeyDown={e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?workTabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+workTabs.length)%workTabs.length;setActiveType(workTabs[next][0]);document.getElementById('work-tab-'+workTabs[next][0])?.focus();}}}>{label}</button>)}</div>
  {!['coursework','exam'].includes(activeType)&&<WeekNavigation value={studyWeek} onChange={onWeekChange}/>}
- <SubjectFilter offerings={allOfferings} items={items} value={subjectFilter} onChange={onSubjectChange} query={query} onQuery={setQuery}/>
+ <SubjectFilter offerings={allOfferings} items={currentItems} value={subjectFilter} onChange={onSubjectChange} query={query} onQuery={setQuery}/>
  {!editor&&error&&<p className="error" role="alert">{error}</p>}
  <div id="work-results" role="tabpanel" aria-labelledby={'work-tab-'+activeType} className="assessment-sections">{workTabs.filter(([kind])=>kind===activeType).map(([kind,title])=>{
- const works=items.filter(a=>a.kind===kind&&(['coursework','exam'].includes(kind)||inStudyWeek(a.due_at,studyWeek))&&matchesSubject(a,subjectFilter,allOfferings)&&matchesStudySearch(a,query));
+ const works=currentItems.filter(a=>a.kind===kind&&(['coursework','exam'].includes(kind)||inStudyWeek(a.due_at,studyWeek))&&matchesSubject(a,subjectFilter,allOfferings)&&matchesStudySearch(a,query));
  return <section className="assessment-category" key={kind} aria-label={title}>
  {kind==='coursework'?React.cloneElement(courseworkHeader,{offerings:scopedOfferings}):<div className="section-head"><h2>{title}</h2>{kind==='homework'?newHomework:staff&&<button className="primary" onClick={()=>{setError('');setEditor({mode:'create',kind});}}>+ {kinds[kind]}</button>}</div>}
  <div className="cards assessment-list">{works.map(a=><article key={a.id} id={'assessment-'+a.id}><div className="meta">{kinds[a.kind]} · {a.course} · {when(a.due_at)}</div><h3>{a.title}</h3>{a.description&&<p>{a.description}</p>}{staff?<p className="meta">На проверке: {a.totals?.review||0} · Принято: {a.totals?.accepted||0}</p>:<p><b>{states[a.result?.decision]||'Не отправлено'}</b>{a.result?.points!=null&&` · ${a.result.points} / ${a.max_points} баллов`}{a.result?.grade&&` · Оценка: ${a.result.grade}`}{a.result?.feedback&&<small className="assessment-feedback">{a.result.feedback}</small>}</p>}<div className="toolbar">{a.kind==='coursework'&&courseworks.find(c=>c.id===a.event_id)?.requirements_url&&<a href={courseworks.find(c=>c.id===a.event_id).requirements_url} target="_blank" rel="noreferrer">Требования ↗</a>}<button className="primary" disabled={!staff&&a.result?.decision==='accepted'} onClick={()=>open(a)}>{staff?'Журнал результатов':a.result?.decision==='accepted'?'Принято':a.result?'Моя работа':'Сдать'}</button>{staff&&<button className="link" onClick={()=>{setError('');setEditor({mode:'maximum',a});}}>Максимум: {a.max_points}</button>}</div></article>)}</div>{!works.length&&<p className="empty">{subjectFilter||query?'Работ по выбранным условиям нет':['coursework','exam'].includes(kind)?'Пока нет работ':'На этой неделе работ нет'}</p>}
  </section>;
  })}</div>
+ </>}
  {editor&&<FormDialog onClose={()=>setEditor(null)} busy={busy} label={editor.a?.title||kinds[editor.kind]||'Новая работа'}><form className="form-panel" onSubmit={save}><h3>{editor.mode==='create'?kinds[editor.kind]:editor.a.title}</h3>
  {editor.mode==='create'?<><div className="form-grid"><label>Предмет<select name="offering_id" required defaultValue={scopedOfferings.length===1?scopedOfferings[0].id:''}><option value="" disabled>Выберите предмет</option>{scopedOfferings.map(o=><option key={o.id} value={o.id}>{o.course||o.title}</option>)}</select></label><input name="kind" type="hidden" value={editor.kind}/><label>Название<input name="title" maxLength={220} required/></label><label>Дата и время (МСК)<input name="due_at" type="datetime-local" required/></label><label>Максимум баллов<input name="max_points" type="number" min="0.01" max="999999" step="0.01" defaultValue="100" required/></label></div><label>Условия<textarea name="description" maxLength={6000}/></label></>
  :editor.mode==='maximum'?<label>Максимум баллов<input name="max_points" type="number" min="0.01" max="999999" step="0.01" defaultValue={editor.a.max_points} required/></label>
