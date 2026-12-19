@@ -21,7 +21,7 @@ export async function indexFile(file,material){
     const doc=await task.promise;if(doc.numPages>1500)throw Error('Слишком много страниц');
     for(let n=1;n<=doc.numPages;n++){const page=await doc.getPage(n);const content=await page.getTextContent();pages.push({page:n,text:content.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')});page.cleanup();}
    }finally{await task.destroy();}
-  }else if(/\.(sql|dbml|ya?ml|txt|md|json)$/i.test(file.original_name)){pages=[{page:1,text:bytes.toString('utf8')}];}
+  }else if(/\.(py|sql|dbml|ya?ml|txt|md|json)$/i.test(file.original_name)){pages=[{page:1,text:bytes.toString('utf8')}];}
   if(!pages.length||!pages.some(x=>x.text.trim())){await pool.query("UPDATE stored_files SET status='reference',page_count=$2,error='Нет извлекаемого текста; файл доступен для скачивания' WHERE id=$1",[file.id,pages.length]);return;}
   await assistantCall('/internal/index',{file_id:file.id,material_id:material.id,title:material.title,version:material.version,checksum:file.checksum,pages},120000);
   await pool.query("UPDATE stored_files SET status='ready',page_count=$2,error=NULL WHERE id=$1",[file.id,pages.length]);

@@ -3,7 +3,7 @@ export function searchTerms(query){
  const tokens=String(query).toLocaleLowerCase('ru').replace(/ё/g,'е').match(/[\p{L}\p{N}]+/gu)||[];
  return [...new Set(tokens.filter(x=>x.length>1&&!stop.has(x)))].slice(0,16);
 }
-export async function findPages(db,query,allowed){
+export async function findPages(db,query,allowed,limit=8){
  const terms=searchTerms(query);if(!terms.length||!allowed.length)return [];
  const sql=`WITH scored AS (
   SELECT ch.id,ch.page,ch.content,d.title,d.portal_file_id,d.material_id,d.version,
@@ -18,6 +18,6 @@ export async function findPages(db,query,allowed){
   WHERE d.portal_file_id=ANY($1::uuid[]) AND hits.matched>0
  ), pages AS (
   SELECT *,row_number() OVER(PARTITION BY portal_file_id,page ORDER BY score DESC,id) page_rank FROM scored
- ) SELECT id,page,content,title,portal_file_id,material_id,version,score FROM pages WHERE page_rank=1 ORDER BY score DESC,id LIMIT 8`;
- return (await db.query(sql,[allowed,terms,terms.map(x=>x+':*').join(' | ')])).rows;
+ ) SELECT id,page,content,title,portal_file_id,material_id,version,score FROM pages WHERE page_rank=1 ORDER BY score DESC,id LIMIT $4`;
+ return (await db.query(sql,[allowed,terms,terms.map(x=>x+':*').join(' | '),limit])).rows;
 }

@@ -13,6 +13,8 @@
     "test:integration": "RUN_INTEGRATION=1 node --test test/integration.test.js",
     "test:mvp": "RUN_MVP_INTEGRATION=1 node --test test/mvp.integration.test.js",
     "test:db": "RUN_DB_CHECKS=1 node --test test/db-logic.integration.test.js",
+    "embeddings:backfill": "node scripts/backfill-embeddings.mjs",
+    "rag:evaluate": "node scripts/evaluate-hybrid.mjs",
     "import:materials": "node scripts/import-course-materials.js",
     "dev:api": "node --watch server/index.js",
     "secrets:init": "node scripts/init-local-secrets.js",

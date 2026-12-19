@@ -21,7 +21,7 @@ export async function assistantRouting(req,u){
    result={...result,intent:parsed.intent,course_id:result.course_id??parsed.course_id};resolved_by=modelProvider();
   }catch{resolved_by='fallback';}finally{pending.delete(u.id);}
  }
- const canonical={deadlines:'Когда ближайший дедлайн?',debts:'Мои задолженности',results:u.role==='teacher'?'Кто сдал?':'Мои оценки и результаты',priority:'Что проверить сначала?',materials:query,other:query};
+ const canonical={deadlines:'Когда ближайший дедлайн?',debts:'Мои задолженности',results:u.role==='teacher'?'Кто сдал?':'Мои оценки и результаты',priority:'Что проверить сначала?',materials:query,other:query,progress:query,schedule:query};
  const student=['student','headman'].includes(u.role);
  const intent=student&&result.intent==='priority'?(/провер/.test(query.toLocaleLowerCase('ru'))?'results':'deadlines'):result.intent||'other';
  return {intent,course_id:result.course_id,course_title:subjects.find(s=>s.id===result.course_id)?.title||'Все предметы',canonical_query:canonical[intent],resolved_by,model_configured:modelConfigured()};
