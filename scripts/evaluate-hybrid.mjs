@@ -3,9 +3,18 @@ import {readFile} from 'node:fs/promises';
 import {performance} from 'node:perf_hooks';
 import {findPages} from '../assistant/search.js';
 import {semanticPages,fusePages,expandSearchQuery} from '../assistant/hybrid-search.js';
-import {embeddingModel,embeddingsEnabled} from '../assistant/embeddings.js';
+import {embedText,embeddingModel,embeddingsEnabled} from '../assistant/embeddings.js';
 
 if (!embeddingsEnabled()) throw Error('Enable embeddings before running the evaluation');
+// Evaluation retries transient provider failures once. Production timeouts stay unchanged.
+async function evaluationEmbedding(query,kind) {
+  try { return await embedText(query,kind); }
+  catch (error) {
+    if (![429,500,502,503,504].includes(error.status) && !['TimeoutError','AbortError','TypeError'].includes(error.name)) throw error;
+    await new Promise(resolve=>setTimeout(resolve,1200));
+    return embedText(query,kind);
+  }
+}
 const cases = JSON.parse(await readFile(process.env.RAG_PILOT_CASES || 'docs/rag-eval/cases.json','utf8'));
 const portal = new pg.Pool({connectionString:process.env.DATABASE_URL});
 const index = new pg.Pool({connectionString:process.env.ASSISTANT_DATABASE_URL});
@@ -29,7 +38,7 @@ try {
     const lexicalMs=Math.round(performance.now()-start);
     const semanticStart=performance.now();
     const expanded=expandSearchQuery(example.query);
-    const semantic=await semanticPages(index,expanded,allowed,30);
+    const semantic=await semanticPages(index,expanded,allowed,30,evaluationEmbedding);
     const semanticMs=Math.round(performance.now()-semanticStart);
     const expandedLexical=expanded===example.query?lexical:await findPages(index,expanded,allowed,30);
     const hybrid=fusePages(expandedLexical,semantic);
