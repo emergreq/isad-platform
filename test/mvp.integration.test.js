@@ -467,6 +467,17 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.ok(!(await request('student','registrations')).data.some(x=>x.retake_id===id&&x.debt_id===one.id));
    assert.ok((await request('student','registrations')).data.some(x=>x.retake_id===reserve&&x.debt_id===one.id));
    assert.equal((await request('other','retakes/'+reserve+'/transfer','POST',{target_id:id,debt_id:two.id})).status,200);
+   const counts=(await db.query('SELECT debt_id,count(*)::int AS n FROM retake_registrations WHERE debt_id=ANY($1::int[]) GROUP BY debt_id',[[one.id,two.id]])).rows;
+   assert.ok(counts.every(row=>row.n===1));
+   assert.equal((await request('teacher','retakes','POST',{...body,capacity:2})).status,409);
+   const move=(retakeId,starts_at)=>request('teacher','retakes/'+retakeId+'/move','POST',{starts_at,room:'101',reason:'Test date order'});
+   assert.equal((await move(id,'2099-08-03T10:00:00+03:00')).status,409);
+   assert.equal((await move(reserve,'2099-07-31T10:00:00+03:00')).status,409);
+   assert.equal((await move(id,'2099-08-01T11:00:00+03:00')).status,200);
+   const parallel=await Promise.all([move(id,'2099-08-01T15:00:00+03:00'),move(reserve,'2099-08-01T12:00:00+03:00')]);
+   assert.deepEqual(parallel.map(result=>result.status).sort(),[200,409]);
+   const pair=(await db.query('SELECT p.starts_at<r.starts_at AS correct_order FROM retakes r JOIN retakes p ON p.id=r.reserve_of WHERE r.id=$1',[reserve])).rows[0];
+   assert.equal(pair.correct_order,true);
   });
   await t.test('staff can create contacts, owner can edit and unrelated student cannot',async()=>{
    const bad=await request('student','contacts','POST',{name:'Demo',phone:'+70000000000',position:'Demo'});
@@ -601,7 +612,7 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    const {today, yesterday} = (await db.query(
     'SELECT msk_today()::text AS today, (msk_today()-1)::text AS yesterday',
    )).rows[0];
-   await db.query("INSERT INTO memberships(user_id, group_id, starts_on) VALUES($1,$2,'2020-01-01')", [userId, oldGroup]);
+   await db.query("INSERT INTO memberships(user_id, group_id, starts_on, ends_on) VALUES($1,$2,'2020-01-01',msk_today()+6)", [userId, oldGroup]);
    const [oldOffering, newOffering, sharedOffering] = (await db.query(
     "INSERT INTO offerings(course_id,teacher_id,group_id,semester) VALUES (1,2,$1,'transfer'),(1,5,$2,'transfer'),(2,2,$1,'transfer') RETURNING id",
     [oldGroup, newGroup],
@@ -641,7 +652,7 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
     rows:[{student_id:userId, decision:'accepted', points:8, version:1}],
    })).status,200);
 
-   await db.query("INSERT INTO headman_assignments(user_id, group_id, starts_on) VALUES($1,$2,'2020-01-01')", [userId, oldGroup]);
+   await db.query("INSERT INTO headman_assignments(user_id, group_id, starts_on, ends_on) VALUES($1,$2,'2020-01-01',msk_today()+6)", [userId, oldGroup]);
    const transferBody = {
     user_id:userId, group_id:oldGroup, target_group_id:newGroup,
     starts_on:'2020-01-01', transfer_on:today,
@@ -649,9 +660,10 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    const transfer = (actor, values = transferBody) => request(actor,'memberships/transfer','POST',values);
    assert.equal((await transfer('transfer')).status,403);
    assert.equal((await transfer('coordinator', {...transferBody,target_group_id:oldGroup})).status,400);
+   const beforeTransfer=(await db.query('SELECT ends_on::text FROM memberships WHERE user_id=$1 AND group_id=$2',[userId,oldGroup])).rows[0].ends_on;
    await db.query("INSERT INTO memberships(user_id, group_id, starts_on) VALUES($1,$2,msk_today()+7)", [userId,newGroup]);
    assert.equal((await transfer('coordinator')).status,409);
-   assert.equal((await db.query('SELECT ends_on FROM memberships WHERE user_id=$1 AND group_id=$2',[userId,oldGroup])).rows[0].ends_on,null);
+   assert.equal((await db.query('SELECT ends_on::text FROM memberships WHERE user_id=$1 AND group_id=$2',[userId,oldGroup])).rows[0].ends_on,beforeTransfer);
    await db.query('DELETE FROM memberships WHERE user_id=$1 AND group_id=$2',[userId,newGroup]);
    assert.equal((await transfer('coordinator')).status,200);
    const periods = await db.query(
@@ -808,6 +820,17 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    const sameDate = reopened.data.classes.filter(s=>Date.parse(s.starts_at)===Date.parse(slots[0].starts_at));
    assert.deepEqual(sameDate.map(s=>s.room).sort(),['Hall 1','Hall 2']);
    assert.ok(sameDate.every(s=>!s.scheduled && s.schedule_audience.length));
+  });
+  await t.test('academic membership periods cannot overlap through API or direct SQL',async()=>{
+   const user=(await db.query("INSERT INTO users(name,email,password_hash,role) VALUES('Overlap check','overlap@test.local',$1,'student') RETURNING id",[hash])).rows[0].id;
+   const enroll=(group_id,starts_on,ends_on)=>request('coordinator','memberships','POST',{user_id:user,group_id,starts_on,ends_on});
+   assert.equal((await enroll(1,'2020-01-01','2020-12-31')).status,200);
+   assert.equal((await enroll(2,'2021-01-01',null)).status,200);
+   assert.equal((await enroll(1,'2021-01-01','2021-03-01')).status,409);
+   const response=await request('coordinator','memberships/end','POST',{user_id:user,group_id:1,starts_on:'2020-01-01',ends_on:'2021-01-31'});
+   assert.equal(response.status,409);
+   assert.equal((await db.query('SELECT ends_on::text FROM memberships WHERE user_id=$1 AND group_id=1',[user])).rows[0].ends_on,'2020-12-31');
+   await assert.rejects(db.query("INSERT INTO memberships(user_id,group_id,starts_on) VALUES($1,1,'2098-01-01')",[user]),{code:'23P01',constraint:'memberships_no_overlapping_periods'});
   });
   await t.test('portal deadlines still work when assistant service is stopped',async()=>{
    children[0].kill('SIGTERM');await new Promise(r=>children[0].once('exit',r));

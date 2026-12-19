@@ -131,10 +131,18 @@ async function json(req) {
   }
 }
 async function endMembership(c, userId, groupId, start, end) {
-  const r = await c.query(
-    "UPDATE memberships SET ends_on=$1 WHERE user_id=$2 AND group_id=$3 AND starts_on=$4 RETURNING *",
-    [end, userId, groupId, start],
-  );
+  let r;
+  try {
+    r = await c.query(
+      "UPDATE memberships SET ends_on=$1 WHERE user_id=$2 AND group_id=$3 AND starts_on=$4 RETURNING *",
+      [end, userId, groupId, start],
+    );
+  } catch (e) {
+    if (e.constraint === "memberships_no_overlapping_periods") {
+      throw error(409, "Новый срок пересекается с другим членством студента");
+    }
+    throw e;
+  }
   if (!r.rowCount) throw error(404, "Членство не найдено");
   const uncovered = await rows(
     `SELECT a.id, a.starts_on > $3::date AS future
@@ -697,12 +705,33 @@ export async function features(req, res, u) {
   if(method==='POST'&&(m=match(/^\/api\/retakes\/(\d+)\/(cancel|move)$/))){
     const b=await json(req),reason=text(b.reason,1000),move=m[2]==='move';
     return transaction(async c=>{
-      const r=(await rows('SELECT * FROM retakes WHERE id=$1 FOR UPDATE',[id(m[1])],c))[0];
-      if(!r)throw error(404,'Встреча не найдена');await offering(u,r.offering_id,c);
+      const retakeId = id(m[1]);
+      const [reference] = await rows("SELECT id,reserve_of FROM retakes WHERE id=$1", [retakeId], c);
+      if (!reference) throw error(404, "Встреча не найдена");
+      const primaryId = reference.reserve_of ?? reference.id;
+      // Lock both dates in the same order used by registration transfer.
+      const linked = await rows(
+        "SELECT * FROM retakes WHERE id=$1 OR reserve_of=$1 ORDER BY id FOR UPDATE",
+        [primaryId], c,
+      );
+      const r = linked.find(meeting => meeting.id === retakeId);
+      if (!r) throw error(404, "Встреча не найдена");
+      await offering(u,r.offering_id,c);
       if(r.status==='cancelled')throw error(409,'Встреча уже отменена');
       if(r.starts_at<=new Date()||(await rows('SELECT 1 FROM retake_registrations WHERE retake_id=$1 AND result IS NOT NULL',[r.id],c)).length)throw error(409,'Начавшуюся встречу изменять нельзя');
       const start=move?instant(b.starts_at):null,room=move?text(b.room,200):r.room;
       if(move&&new Date(start)<=new Date())throw error(400,'Выберите будущую дату');
+      if (move) {
+        const primary = linked.find(meeting => meeting.id === primaryId);
+        const reserve = linked.find(meeting => meeting.reserve_of === primaryId);
+        if (primary && reserve) {
+          const primaryStart = r.id === primary.id ? start : primary.starts_at;
+          const reserveStart = r.id === reserve.id ? start : reserve.starts_at;
+          if (new Date(reserveStart) <= new Date(primaryStart)) {
+            throw error(409, "Резервная дата должна быть позже основной пересдачи");
+          }
+        }
+      }
       await c.query(move?"UPDATE retakes SET previous_starts_at=starts_at,starts_at=$2,room=$3,change_reason=$4,revision=revision+1 WHERE id=$1":"UPDATE retakes SET status='cancelled',change_reason=$2,revision=revision+1 WHERE id=$1",move?[r.id,start,room,reason]:[r.id,reason]);
       const title=r.kind==='debt_day'?(move?'День сдачи долгов перенесён':'День сдачи долгов отменён'):(move?'Пересдача перенесена':'Пересдача отменена');
       const message=move?new Date(start).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' · '+room+' · '+reason:reason;
