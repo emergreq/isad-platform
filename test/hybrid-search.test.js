@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fusePages,hybridPages,semanticPages} from '../assistant/hybrid-search.js';
+import {fusePages,hybridPages,semanticPages,expandSearchQuery} from '../assistant/hybrid-search.js';
 import {normalizeVector} from '../assistant/embeddings.js';
 
 const page=(document,page,id)=>({portal_file_id:document,page,id});
@@ -41,4 +41,13 @@ test('hybrid retains lexical results when embedding endpoint is unavailable',asy
     assert.deepEqual(await hybridPages({},'JOIN',['a'],async()=>expected,{embed:async()=>{throw Error('offline');},onFallback:()=>{fallback=true;}}),expected);
     assert.equal(fallback,true);
   } finally {for(const key of settings){if(original[key]===undefined)delete process.env[key];else process.env[key]=original[key];}}
+});
+
+test('focused SQL queries promote explanatory headings while retaining course access',()=>{
+ const question='Как соединить каждую запись первой таблицы с каждой записью второй?';
+ assert.match(expandSearchQuery(question),/^CROSS JOIN/);
+ const unrelated={...page('a',1,1),content:'Связь между таблицами\nмногие ко многим'};
+ const explanation={...page('b',23,2),content:'CROSS JOIN\nдекартово произведение'};
+ assert.equal(fusePages([unrelated,explanation],[unrelated,explanation],{query:question})[0].id,2);
+ assert.match(expandSearchQuery('Как не дать записать в таблицу цену меньше нуля?'),/^CHECK/);
 });

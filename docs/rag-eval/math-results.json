@@ -1,0 +1,339 @@
+{
+  "model": "yandex-text-search-v1-256",
+  "subject": "Математика",
+  "queryExpansion": true,
+  "total": 10,
+  "coverage": {
+    "chunks": 392,
+    "embedded": 392
+  },
+  "corpus": [
+    {
+      "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+      "sha256": "f4a8d645f0d326e19fb9ac4878b93fca483876c5d7cb79765f834d78cfd77b0b"
+    },
+    {
+      "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+      "sha256": "d64ca8eb9060a35a22b0ac455817c9ee37c0021ac0a29f3d1124cf27133cbc48"
+    }
+  ],
+  "metrics": {
+    "lexical": {
+      "hitsAt1": 6,
+      "hitsAt5": 8,
+      "mrrAt8": 0.7
+    },
+    "semantic": {
+      "hitsAt1": 4,
+      "hitsAt5": 9,
+      "mrrAt8": 0.6167
+    },
+    "hybrid": {
+      "hitsAt1": 7,
+      "hitsAt5": 10,
+      "mrrAt8": 0.8033
+    }
+  },
+  "results": [
+    {
+      "id": "math01",
+      "lexicalRank": 1,
+      "semanticRank": 2,
+      "hybridRank": 1,
+      "lexicalMs": 538,
+      "semanticMs": 3822,
+      "top5": [
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 5
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 6
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 3
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 61
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 18
+        }
+      ]
+    },
+    {
+      "id": "math02",
+      "lexicalRank": 1,
+      "semanticRank": 3,
+      "hybridRank": 1,
+      "lexicalMs": 1973,
+      "semanticMs": 2040,
+      "top5": [
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 7
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 33
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 61
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 105
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 6
+        }
+      ]
+    },
+    {
+      "id": "math03",
+      "lexicalRank": 1,
+      "semanticRank": 2,
+      "hybridRank": 1,
+      "lexicalMs": 1525,
+      "semanticMs": 730,
+      "top5": [
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 8
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 94
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 95
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 7
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 121
+        }
+      ]
+    },
+    {
+      "id": "math04",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 1367,
+      "semanticMs": 618,
+      "top5": [
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 33
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 105
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 6
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 34
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 157
+        }
+      ]
+    },
+    {
+      "id": "math05",
+      "lexicalRank": 2,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 1726,
+      "semanticMs": 2921,
+      "top5": [
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 47
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 34
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 53
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 37
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 35
+        }
+      ]
+    },
+    {
+      "id": "math06",
+      "lexicalRank": 2,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 1107,
+      "semanticMs": 747,
+      "top5": [
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 5
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 37
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 86
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 4
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 53
+        }
+      ]
+    },
+    {
+      "id": "math07",
+      "lexicalRank": 11,
+      "semanticRank": 2,
+      "hybridRank": 3,
+      "lexicalMs": 1906,
+      "semanticMs": 661,
+      "top5": [
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 5
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 39
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 6
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 86
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 133
+        }
+      ]
+    },
+    {
+      "id": "math08",
+      "lexicalRank": 1,
+      "semanticRank": 15,
+      "hybridRank": 2,
+      "lexicalMs": 2796,
+      "semanticMs": 2917,
+      "top5": [
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 5
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 13
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 37
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 133
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 130
+        }
+      ]
+    },
+    {
+      "id": "math09",
+      "lexicalRank": 24,
+      "semanticRank": 3,
+      "hybridRank": 5,
+      "lexicalMs": 699,
+      "semanticMs": 806,
+      "top5": [
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 15
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 28
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 135
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 65
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 16
+        }
+      ]
+    },
+    {
+      "id": "math10",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 1292,
+      "semanticMs": 911,
+      "top5": [
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 56
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 103
+        },
+        {
+          "file": "2006-matematicheskiy-analiz-differencial-nye-uravneniya-2mb.pdf",
+          "page": 7
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 55
+        },
+        {
+          "file": "pluzhnikova_el_razumeiko_bg_riady.pdf",
+          "page": 27
+        }
+      ]
+    }
+  ]
+}

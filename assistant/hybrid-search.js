@@ -1,10 +1,12 @@
 import {embedText, embeddingModel, embeddingsEnabled} from './embeddings.js';
+import {queryFocus,headingPriority} from './rag-query-focus.js';
 
 const pageKey = row => `${row.portal_file_id}:${row.page}`;
 
 // Reciprocal rank fusion makes the two rankings comparable without mixing their scores.
-export function fusePages(lexical, semantic, {limit = 8, semanticWeight = 1, rankConstant = 5} = {}) {
+export function fusePages(lexical, semantic, {limit = 8, semanticWeight = 1, rankConstant = 5, query = ''} = {}) {
   if (!semantic.length) return lexical.slice(0,limit);
+  const focus=queryFocus(query);
   const combined = new Map();
   for (const [ranking,weight] of [[lexical,1],[semantic,semanticWeight]]) {
     for (const [index,row] of ranking.entries()) {
@@ -16,6 +18,7 @@ export function fusePages(lexical, semantic, {limit = 8, semanticWeight = 1, ran
       combined.set(key,current);
     }
   }
+  for(const candidate of combined.values()) candidate.score+=headingPriority(candidate.row,focus)*0.22;
   return [...combined.values()].sort((a,b)=>b.score-a.score).slice(0,limit)
     .map(({row,score})=>({...row,score}));
 }
@@ -33,7 +36,9 @@ const sqlGlossary = [
 
 export function expandSearchQuery(query) {
   const normalized = query.toLowerCase().replaceAll('ё','е');
+  const focused = queryFocus(query).map(({terms})=>terms);
   const extra = sqlGlossary.filter(([pattern])=>pattern.test(normalized)).map(([,words])=>words);
+  if(focused.length) return [...new Set(focused)].join(' ')+' '+query;
   return extra.length ? `${query} ${extra.join(' ')}` : query;
 }
 
@@ -63,5 +68,5 @@ export async function hybridPages(db, query, allowed, lexicalSearch, {embed = em
     semanticPages(db,expanded,allowed,30,embed).catch(()=>{onFallback();return [];}),
   ]);
   if (!semantic.length && expanded!==query) return lexicalSearch(db,query,allowed);
-  return fusePages(lexical,semantic);
+  return fusePages(lexical,semantic,{query});
 }
