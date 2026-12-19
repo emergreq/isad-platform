@@ -2,7 +2,7 @@ import pg from 'pg';
 import {readFile} from 'node:fs/promises';
 import {performance} from 'node:perf_hooks';
 import {findPages} from '../assistant/search.js';
-import {semanticPages,fusePages} from '../assistant/hybrid-search.js';
+import {semanticPages,fusePages,expandSearchQuery} from '../assistant/hybrid-search.js';
 import {embeddingModel,embeddingsEnabled} from '../assistant/embeddings.js';
 
 if (!embeddingsEnabled()) throw Error('Enable embeddings before running the evaluation');
@@ -28,9 +28,11 @@ try {
     const lexical=await findPages(index,example.query,allowed,30);
     const lexicalMs=Math.round(performance.now()-start);
     const semanticStart=performance.now();
-    const semantic=await semanticPages(index,example.query,allowed,30);
+    const expanded=expandSearchQuery(example.query);
+    const semantic=await semanticPages(index,expanded,allowed,30);
     const semanticMs=Math.round(performance.now()-semanticStart);
-    const hybrid=fusePages(lexical,semantic);
+    const expandedLexical=expanded===example.query?lexical:await findPages(index,expanded,allowed,30);
+    const hybrid=fusePages(expandedLexical,semantic);
     const filename=new Map(files.map(f=>[f.id,f.original_name]));
     results.push({id:example.id,lexicalRank:rank(lexical),semanticRank:rank(semantic),hybridRank:rank(hybrid),lexicalMs,semanticMs,
       top5:hybrid.slice(0,5).map(h=>({file:filename.get(h.portal_file_id),page:h.page}))});
@@ -38,6 +40,6 @@ try {
   }
   const metrics=key=>({hitsAt1:results.filter(r=>r[key]===1).length,hitsAt5:results.filter(r=>r[key]!=null&&r[key]<=5).length,
     mrrAt8:Number((results.reduce((sum,r)=>sum+(r[key]&&r[key]<=8?1/r[key]:0),0)/results.length).toFixed(4))});
-  console.log(JSON.stringify({model:embeddingModel,total:cases.length,coverage,corpus:files.map(f=>({file:f.original_name,sha256:f.checksum})),
+  console.log(JSON.stringify({model:embeddingModel,queryExpansion:true,total:cases.length,coverage,corpus:files.map(f=>({file:f.original_name,sha256:f.checksum})),
     metrics:{lexical:metrics('lexicalRank'),semantic:metrics('semanticRank'),hybrid:metrics('hybridRank')},results},null,2));
 } finally {await Promise.all([portal.end(),index.end()]);}

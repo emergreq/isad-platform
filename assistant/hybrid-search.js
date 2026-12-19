@@ -3,14 +3,14 @@ import {embedText, embeddingModel, embeddingsEnabled} from './embeddings.js';
 const pageKey = row => `${row.portal_file_id}:${row.page}`;
 
 // Reciprocal rank fusion makes the two rankings comparable without mixing their scores.
-export function fusePages(lexical, semantic, {limit = 8, semanticWeight = 1.5} = {}) {
+export function fusePages(lexical, semantic, {limit = 8, semanticWeight = 1, rankConstant = 5} = {}) {
   if (!semantic.length) return lexical.slice(0,limit);
   const combined = new Map();
   for (const [ranking,weight] of [[lexical,1],[semantic,semanticWeight]]) {
     for (const [index,row] of ranking.entries()) {
       const key = pageKey(row);
       const current = combined.get(key) || {row,score:0};
-      current.score += weight / (10 + index + 1);
+      current.score += weight / (rankConstant + index + 1);
       // Prefer the semantic chunk when it identifies a more relevant fragment of the same page.
       if (ranking === semantic) current.row = row;
       combined.set(key,current);
@@ -18,6 +18,23 @@ export function fusePages(lexical, semantic, {limit = 8, semanticWeight = 1.5} =
   }
   return [...combined.values()].sort((a,b)=>b.score-a.score).slice(0,limit)
     .map(({row,score})=>({...row,score}));
+}
+
+// A small domain glossary improves matching between colloquial Russian and SQL vocabulary.
+// It is a query expansion only: every returned page still comes from the authorized corpus.
+const sqlGlossary = [
+  [/нескольк.*(?:товар|заказ)|(?:мног|нескольк).*связ|связ.*мног/, 'многие ко многим таблица связи M:N'],
+  [/отрицательн|меньше нуля|больше нуля|неотрицательн|ограничен.*значен/, 'CHECK ограничение целостности'],
+  [/пуст.*значен|значен.*пуст|запасн.*текст|значен.*по умолчан.*null/, 'NULL COALESCE'],
+  [/промежуточн.*запрос|именован.*запрос|временн.*результат|общ.*табличн.*выражен/, 'CTE WITH'],
+  [/отдельн.*запрос.*кажд|запрос.*кажд.*запис|ленив.*загруз/, 'ORM N+1 lazy loading'],
+  [/удал.*связан|связан.*исчез|каскадн.*удал/, 'ON DELETE CASCADE внешний ключ'],
+];
+
+export function expandSearchQuery(query) {
+  const normalized = query.toLowerCase().replaceAll('ё','е');
+  const extra = sqlGlossary.filter(([pattern])=>pattern.test(normalized)).map(([,words])=>words);
+  return extra.length ? `${query} ${extra.join(' ')}` : query;
 }
 
 export async function semanticPages(db, query, allowed, limit = 30, embed = embedText) {
@@ -40,9 +57,11 @@ export async function semanticPages(db, query, allowed, limit = 30, embed = embe
 export async function hybridPages(db, query, allowed, lexicalSearch, {embed = embedText, onFallback = () => {}} = {}) {
   if (!allowed.length) return [];
   if (!embeddingsEnabled()) return lexicalSearch(db,query,allowed);
+  const expanded=expandSearchQuery(query);
   const [lexical,semantic] = await Promise.all([
-    lexicalSearch(db,query,allowed,30),
-    semanticPages(db,query,allowed,30,embed).catch(()=>{onFallback();return [];}),
+    lexicalSearch(db,expanded,allowed,30),
+    semanticPages(db,expanded,allowed,30,embed).catch(()=>{onFallback();return [];}),
   ]);
+  if (!semantic.length && expanded!==query) return lexicalSearch(db,query,allowed);
   return fusePages(lexical,semantic);
 }

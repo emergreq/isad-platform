@@ -184,3 +184,7 @@ docker compose start
 В предыдущем аудите отмечены умеренные предупреждения в цепочке ExcelJS → uuid. Актуальное состояние проверяется командой `docker compose exec app npm audit --omit=dev`. Автоматический `audit fix --force` с несовместимой заменой ExcelJS не применялся.
 
 Подробности реализации и отчёты: [MVP-STATUS](docs/MVP-STATUS.md), [проверка миграций 016–017](docs/REVIEW-db-concept7-2026-11-06.md), [план помощника](docs/AI-ASSISTANT-PLAN.md).
+
+### Гибридный поиск помощника
+
+Настройка облачных эмбеддингов, команды индексации и результаты проверки на 31 вопросе — [отчёт RAG](docs/rag-eval/HYBRID-EVALUATION-20261219.md).
