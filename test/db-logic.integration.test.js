@@ -81,6 +81,12 @@ test('project member updates preserve role capacity', {skip:process.env.RUN_DB_C
   });
  }finally{
   if(a){await a.query('ROLLBACK');a.release();}if(b){await b.query('ROLLBACK');b.release();}
-  await db.end();await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);await admin.end();
+  await db.end();
+  // Let PostgreSQL finish closing pool connections without terminating them.
+  try {
+   await admin.query(`DROP DATABASE ${name}`);
+  } finally {
+   await admin.end();
+  }
  }
 });
