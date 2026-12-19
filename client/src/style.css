@@ -1991,3 +1991,5 @@ footer { color: #52617a; font-size: 9px; }
 .chat-answer pre code{padding:0;background:transparent}
 .chat-table{overflow-x:auto;margin:8px 0}.chat-table table{width:100%;border-collapse:collapse;font-size:12px}.chat-table th,.chat-table td{border:1px solid #d8e4f8;padding:6px;text-align:left;vertical-align:top}
 .chat-sources progress{width:100%;height:10px;margin-top:7px;accent-color:#0649e8}
+
+.floating-assistant-panel .chat-suggestions{flex-wrap:nowrap;overflow-x:auto;flex-shrink:0;margin:5px 0 6px;padding-bottom:2px;scrollbar-width:thin;gap:5px}.floating-assistant-panel .chat-suggestions button{flex:0 0 auto;white-space:nowrap;min-height:29px;font-size:11px;padding:4px 9px}.floating-assistant-panel .chat-composer textarea{min-height:48px}

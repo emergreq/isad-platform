@@ -29,7 +29,7 @@ const menu = [
   ["home", "Главная", "◫"],
   ["calendar", "Календарь", "▦"],
   ["sessions", "Расписание", "▦"],
-  ["homework", "Задания", "✓"],
+
   ["attendance", "Посещаемость", "◷"],
   ["materials", "Материалы", "▤"],
   ["projects", "Проекты", "◇"],
@@ -230,6 +230,8 @@ function App() {
   const chooseSubject=value=>{setSubjectFilter(value);try{localStorage.setItem('isad.subject.'+me.id,value);}catch{}};
   const [requirements,setRequirements]=useState(null);
   const [assistantOpen,setAssistantOpen]=useState(false);
+  const [assistantRequest,setAssistantRequest]=useState(null);
+  const askAssistant=question=>{setAssistantOpen(true);setAssistantRequest({id:Date.now()+Math.random(),owner:me.id,question});};
   useEffect(()=>{if(page==='assistant')setAssistantOpen(true);},[page]);
   const [projectApplication,setProjectApplication]=useState(null);
   useEffect(()=>{if(page!=='projects')setProjectApplication(null);},[page]);
@@ -244,7 +246,7 @@ function App() {
     const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);
     return()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[me?.id]);
-  useEffect(()=>{const changed=()=>{const route=currentRoute();setPage((menu.some(x=>x[0]===route.page)||['admin','curation'].includes(route.page))?route.page:'home');setRouteKey(location.hash);setRequirements(null);setEditor(null);setQuery('');if(route.page==='home')api('offerings').then(offerings=>setData(d=>({...d,offerings}))).catch(()=>{});if(route.page==='projects')api('projects').then(projects=>setData(d=>({...d,projects}))).catch(()=>{});if(route.page==='sessions')api('schedule').then(schedule=>setData(d=>({...d,schedule}))).catch(()=>{});};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
+  useEffect(()=>{const changed=()=>{const route=currentRoute();setPage((menu.some(x=>x[0]===route.page)||route.page==='homework'||['admin','curation'].includes(route.page))?route.page:'home');setRouteKey(location.hash);setRequirements(null);setEditor(null);setQuery('');if(route.page==='home')api('offerings').then(offerings=>setData(d=>({...d,offerings}))).catch(()=>{});if(route.page==='projects')api('projects').then(projects=>setData(d=>({...d,projects}))).catch(()=>{});if(route.page==='sessions')api('schedule').then(schedule=>setData(d=>({...d,schedule}))).catch(()=>{});};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
   useEffect(() => {
     const handleKey = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -397,7 +399,7 @@ function App() {
       </main>
     );
   const title =
-    page === "curation" ? "Мои группы" : page === "admin" ? "Управление" : menu.find((x) => x[0] === page)?.[1];
+    page === "homework" ? "Календарь" : page === "curation" ? "Мои группы" : page === "admin" ? "Управление" : menu.find((x) => x[0] === page)?.[1];
   return (
     <div className="layout">
       <a className="skip-link" href="#main-content">Перейти к содержимому</a>
@@ -413,12 +415,12 @@ function App() {
             <button
               key={id}
               onClick={() => navigate(id)}
-              aria-current={page === id ? "page" : undefined}
-              className={page === id ? "active" : ""}
+              aria-current={page === id || id==='calendar'&&page==='homework' ? "page" : undefined}
+              className={page === id || id==='calendar'&&page==='homework' ? "active" : ""}
             >
               <Icon name={id} />
               <span>{name}</span>
-              {id === "homework" && pending.length > 0 && <span className="nav-count">{pending.length}</span>}{id === "notifications" && data.notifications?.some(x => !x.read_at) && <span className="nav-count">{data.notifications.filter(x => !x.read_at).length}</span>}
+              {id === "calendar" && pending.length > 0 && <span className="nav-count">{pending.length}</span>}{id === "notifications" && data.notifications?.some(x => !x.read_at) && <span className="nav-count">{data.notifications.filter(x => !x.read_at).length}</span>}
             </button>
           ))}
         </nav>
@@ -477,7 +479,7 @@ function App() {
             onClose={() => setEditor(null)}
           />
         )}
-        <MvpPages studyWeek={studyWeek} onWeekChange={setStudyWeek} subjectFilter={subjectFilter} onSubjectChange={chooseSubject} courseworks={data.coursework||[]} key={routeKey} page={page} me={me} offerings={data.offerings || []} onChanged={load} onGroupChanged={async()=>{setMaterialCourse("");setQuery("");const fresh=await api("me");if(fresh.name!==me.name)setMe(fresh);else await load();}} materialCourse={materialCourse}/>
+        <MvpPages renderWorks={(view,eventItems,workFocus,setView,editEvent,workQuery,setWorkQuery)=> <AssessmentBook queryValue={workQuery} onQueryChange={setWorkQuery} onEditEvent={editEvent} calendarEvents={eventItems} activeView={view} targetFocus={workFocus} onViewChange={setView} studyWeek={studyWeek} onWeekChange={setStudyWeek} allOfferings={data.offerings||[]} subjectFilter={subjectFilter} onSubjectChange={chooseSubject} api={api} offerings={offerings} staff={staff} onChanged={load} courseworks={data.coursework||[]} newHomework={staff&&<button className="primary" onClick={()=>openHomeworkForm()}>+ Задание</button>} courseworkHeader={<CourseworkPanel creationOnly items={data.coursework||[]} offerings={offerings} staff={staff} api={api} onChanged={load}/>}/>} onAsk={askAssistant} studyWeek={studyWeek} onWeekChange={setStudyWeek} subjectFilter={subjectFilter} onSubjectChange={chooseSubject} courseworks={data.coursework||[]} key={routeKey} page={page} me={me} offerings={data.offerings || []} onChanged={load} onGroupChanged={async()=>{setMaterialCourse("");setQuery("");const fresh=await api("me");if(fresh.name!==me.name)setMe(fresh);else await load();}} materialCourse={materialCourse}/>
         {page === "home" && (
           <>
             <TodaySchedule source={data.schedule} me={me} offerings={offerings}/>
@@ -580,23 +582,6 @@ function App() {
             </details>}
           </>
         )}
-        {page === "homework" && (
-          <>
-            <AssessmentBook studyWeek={studyWeek} onWeekChange={setStudyWeek} allOfferings={data.offerings||[]} subjectFilter={subjectFilter} onSubjectChange={chooseSubject} api={api} offerings={offerings} staff={staff} onChanged={load}
-              courseworks={data.coursework||[]}
-              newHomework={staff && (
-              <button
-                className="primary"
-                onClick={() => openHomeworkForm()}
-              >
-                + Задание
-              </button>
-            )}
-              courseworkHeader={<CourseworkPanel creationOnly items={data.coursework||[]} offerings={offerings} staff={staff} api={api} onChanged={load}/>}
-            />
-
-          </>
-        )}
         {page === "attendance" && (
           <>
             {(staff || me.role === "headman") && (
@@ -608,7 +593,7 @@ function App() {
                 offerings={data.offerings || []}
               />
             )}
-            {['student','headman'].includes(me.role)&&<StudentAttendance rows={data.attendance||[]} offerings={data.offerings||[]}/>}
+            {['student','headman'].includes(me.role)&&<StudentAttendance rows={data.attendance||[]} offerings={data.offerings||[]} onAsk={askAssistant}/>}
           </>
         )}
         {page === "debts" && (
@@ -748,6 +733,7 @@ function App() {
         {page === "projects" && (
           <>
             <ProjectInterests api={api}/>
+            <div className="section-head"><button className="soft" onClick={()=>askAssistant('Подбери мне проект')}>Подобрать проект с помощником</button></div>
             <div className="section-head">
               <button
                 className="primary"
@@ -883,7 +869,7 @@ function App() {
 
         {page==='assistant'&&!assistantOpen&&<button className="primary" onClick={()=>setAssistantOpen(true)}>Открыть помощника</button>}
       </main>
-      <FloatingAssistant key={me.id} open={assistantOpen} onOpen={()=>setAssistantOpen(true)} onClose={()=>setAssistantOpen(false)} me={me} offerings={data.offerings||[]} call={assistantCall} onAction={(draft)=>{
+      <FloatingAssistant key={me.id} open={assistantOpen} request={assistantRequest?.owner===me.id?assistantRequest:null} onOpen={()=>setAssistantOpen(true)} onClose={()=>setAssistantOpen(false)} me={me} offerings={data.offerings||[]} call={assistantCall} onAction={(draft)=>{
         if(!staff)return;
         if(draft.type==='newCoursework')setCourseworkDraft(draft);
         else if(draft.type==='newAnnouncement')openAnnouncementForm(draft);

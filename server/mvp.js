@@ -10,6 +10,8 @@ import {jointGroups} from './joint-groups.js';
 import {courseworkRoute} from './coursework.js';
 import {notificationsWithLinks} from './notification-links.js';
 import {projectInterestRoute} from './project-interests.js';
+import {projectAssistantRoute} from './project-assistant-route.js';
+import {teacherAttendanceSummary} from './teacher-attendance-route.js';
 import {scheduleCalendarConfig} from './journal-calendar.js';
 import {fail,number,text,day,instant,webUrl,json,readAccess,offering,notify} from './mvp-utils.js';
 const rows=async(sql,args=[],c=pool)=>(await c.query(sql,args)).rows;
@@ -33,6 +35,8 @@ export async function mvp(req,res,u){
  if((m=p.match(/^\/api\/offerings\/(\d+)\/groups$/)))return jointGroups(req,u,m[1]);
  if(p==='/api/coursework')return courseworkRoute(req,u);
  if(p==='/api/project-interests')return projectInterestRoute(req,u);
+ if(method==='POST'&&p==='/api/assistant/projects')return projectAssistantRoute(req,u);
+ if(method==='GET'&&p==='/api/assistant/attendance-summary')return teacherAttendanceSummary(req,u);
  if(method==='POST'&&p==='/api/sessions/reschedule')return reschedule(req,u);
  if(method==='PATCH'&&(m=p.match(/^\/api\/offerings\/(\d+)\/requirements$/))){
   const o=await offering(u,m[1],true),b=await json(req),type=b.assessment_type||null;
