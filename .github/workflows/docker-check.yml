@@ -1,0 +1,113 @@
+name: Docker deployment check
+
+on:
+  push:
+    branches:
+      - db-improvements
+
+permissions:
+  contents: read
+
+jobs:
+  docker-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: isad-ci
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Generate temporary test configuration
+        run: |
+          node scripts/init-local-secrets.js
+          docker compose config --quiet
+
+      - name: Build and start containers
+        run: |
+          docker compose build app
+          docker compose up -d
+
+      - name: Wait for the portal and API
+        run: |
+          for attempt in {1..60}; do
+            if curl --silent --fail --max-time 3 http://127.0.0.1:5173/ >/dev/null &&
+               [[ "$(curl --silent --max-time 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/me)" == 401 ]]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'Portal or API did not become ready'
+          exit 1
+
+      - name: Verify migrations and load demo data
+        run: |
+          docker compose exec -T app node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readdir } from 'node:fs/promises';
+          import { pool } from './server/db.js';
+          try {
+            const expected = (await readdir('db')).filter(name => /^\d+.*\.sql$/.test(name)).sort();
+            const { rows } = await pool.query('SELECT name FROM schema_migrations ORDER BY name');
+            assert.deepEqual(rows.map(row => row.name), expected);
+            console.log(`All ${expected.length} migrations applied`);
+          } finally {
+            await pool.end();
+          }
+          JS
+          docker compose exec -T app npm run seed
+
+      - name: Check login and assistant service
+        run: |
+          docker compose exec -T app node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { setTimeout as delay } from 'node:timers/promises';
+          const base = 'http://127.0.0.1:3000/api/';
+          const login = await fetch(base + 'login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: 'student@example.org', password: process.env.DEMO_PASSWORD }),
+          });
+          assert.equal(login.status, 200);
+          const cookie = login.headers.get('set-cookie').split(';')[0];
+          const profile = await fetch(base + 'me', { headers: { cookie } });
+          assert.equal(profile.status, 200);
+          assert.equal((await profile.json()).email, 'student@example.org');
+          console.log('Demo student login and database access verified');
+
+          for (let attempt = 0; attempt < 30; attempt++) {
+            const response = await fetch(process.env.ASSISTANT_URL + '/internal/search', {
+              method: 'POST',
+              body: '{}',
+              signal: AbortSignal.timeout(3000),
+            }).catch(() => null);
+            if (response?.status === 403) {
+              console.log('Assistant is running and rejects unsigned requests');
+              process.exit(0);
+            }
+            await delay(2000);
+          }
+          throw new Error('Assistant service did not become ready');
+          JS
+
+      - name: Run unit, database and integration tests
+        run: |
+          docker compose exec -T -e RUN_DB_CHECKS=1 -e RUN_INTEGRATION=1 -e RUN_MVP_INTEGRATION=1 app npm test
+
+      - name: Build frontend
+        run: docker compose exec -T app npm run build
+
+      - name: Show container status
+        if: always()
+        run: docker compose ps -a
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --tail=80
+
+      - name: Remove temporary containers and data
+        if: always()
+        run: docker compose down --volumes --remove-orphans
