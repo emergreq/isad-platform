@@ -64,6 +64,7 @@ async function ensureNoActiveRegistration(c, debtIds) {
      JOIN retakes r ON r.id = x.retake_id
      WHERE x.debt_id = ANY($1::int[])
        AND x.result IS NULL AND r.status = 'scheduled'
+       AND (r.kind <> 'debt_day' OR msk_day(r.starts_at) >= msk_today())
      LIMIT 1`,
     [debtIds], c,
   );
@@ -130,10 +131,18 @@ async function json(req) {
   }
 }
 async function endMembership(c, userId, groupId, start, end) {
-  const r = await c.query(
-    "UPDATE memberships SET ends_on=$1 WHERE user_id=$2 AND group_id=$3 AND starts_on=$4 RETURNING *",
-    [end, userId, groupId, start],
-  );
+  let r;
+  try {
+    r = await c.query(
+      "UPDATE memberships SET ends_on=$1 WHERE user_id=$2 AND group_id=$3 AND starts_on=$4 RETURNING *",
+      [end, userId, groupId, start],
+    );
+  } catch (e) {
+    if (e.constraint === "memberships_no_overlapping_periods") {
+      throw error(409, "Новый срок пересекается с другим членством студента");
+    }
+    throw e;
+  }
   if (!r.rowCount) throw error(404, "Членство не найдено");
   const uncovered = await rows(
     `SELECT a.id, a.starts_on > $3::date AS future
@@ -637,7 +646,16 @@ export async function features(req, res, u) {
   }
   if (method === "GET" && p === "/api/debts")
     return rows(
-      "SELECT d.*,c.title course,u.name student,(SELECT g.name FROM memberships mm JOIN groups g ON g.id=mm.group_id WHERE mm.user_id=d.student_id ORDER BY mm.starts_on DESC LIMIT 1) group_name FROM debts d JOIN offerings o ON o.id=d.offering_id JOIN courses c ON c.id=o.course_id JOIN users u ON u.id=d.student_id WHERE d.student_id=$1 OR (o.teacher_id=$1 AND $2='teacher') OR $2='coordinator' ORDER BY d.id DESC",
+      `SELECT d.*,c.title course,u.name student,
+      (NOT d.closed AND EXISTS (
+        SELECT 1 FROM retake_eligibility e JOIN retakes day ON day.id=e.retake_id
+        WHERE e.debt_id=d.id AND day.kind='debt_day' AND day.status='scheduled'
+          AND msk_day(day.starts_at)<msk_today()
+      ) AND NOT EXISTS (
+        SELECT 1 FROM retake_registrations x JOIN retakes rr ON rr.id=x.retake_id
+        WHERE x.debt_id=d.id AND rr.status='scheduled' AND x.result IS NULL
+          AND (rr.kind='retake' OR msk_day(rr.starts_at)>=msk_today())
+      )) AS retake_required,(SELECT g.name FROM memberships mm JOIN groups g ON g.id=mm.group_id WHERE mm.user_id=d.student_id ORDER BY mm.starts_on DESC LIMIT 1) group_name FROM debts d JOIN offerings o ON o.id=d.offering_id JOIN courses c ON c.id=o.course_id JOIN users u ON u.id=d.student_id WHERE d.student_id=$1 OR (o.teacher_id=$1 AND $2='teacher') OR $2='coordinator' ORDER BY d.id DESC`,
       [u.id, u.role],
     );
   if (method === "POST" && p === "/api/retakes") {
@@ -652,26 +670,68 @@ export async function features(req, res, u) {
       const debts=await rows('SELECT * FROM debts WHERE id=ANY($1::int[]) AND offering_id=$2 AND NOT closed ORDER BY id FOR UPDATE',[debtIds,o.id],c);
       if(debts.length!==debtIds.length)throw error(400,'Выберите открытые долги по своему предмету');
       if (kind === 'retake') await ensureNoActiveRegistration(c, debtIds);
-      const capacity=kind==='retake'?debtIds.length:id(b.capacity);
+      const capacity=kind==='retake'?id(b.capacity||debtIds.length):id(b.capacity);
+      const reserve=b.reserve;
+      let reserveStart,reserveCapacity,reserveRoom;
+      if(reserve){
+        if(kind!=='retake')throw error(400,'Резерв доступен только для пересдачи');
+        reserveStart=instant(reserve.starts_at);
+        if(new Date(reserveStart)<=new Date(start))throw error(400,'Резерв должен быть позже основной даты');
+        reserveCapacity=id(reserve.capacity);
+        reserveRoom=text(reserve.room,200);
+      }
+      if(kind==='retake'&&capacity+(reserveCapacity||0)<debtIds.length)
+        throw error(400,'Недостаточно мест на основной и резервной пересдаче');
       const r=(await rows("INSERT INTO retakes(offering_id,starts_at,room,capacity,kind) VALUES($1,$2,$3,$4,$5) RETURNING *",[o.id,start,text(b.room,200),capacity,kind],c))[0];
       await c.query('INSERT INTO retake_eligibility(retake_id,debt_id) SELECT $1,unnest($2::int[])',[r.id,debtIds]);
+      let reserveMeeting=null;
       if(kind==='retake'){
-        await c.query('INSERT INTO retake_registrations(retake_id,debt_id) SELECT $1,unnest($2::int[])',[r.id,debtIds]);
-        await c.query("INSERT INTO debt_events(debt_id,actor_id,event,note) SELECT unnest($1::int[]),$2,'registered',$3",[debtIds,u.id,'Назначена пересдача '+r.id]);
+        if(reserve){
+          reserveMeeting=(await rows("INSERT INTO retakes(offering_id,starts_at,room,capacity,kind,reserve_of) VALUES($1,$2,$3,$4,'retake',$5) RETURNING *",[o.id,reserveStart,reserveRoom,reserveCapacity,r.id],c))[0];
+          await c.query('INSERT INTO retake_eligibility(retake_id,debt_id) SELECT $1,unnest($2::int[])',[reserveMeeting.id,debtIds]);
+        }
+        for(const [index,debt] of debts.entries()){
+          const meeting=index<capacity?r:reserveMeeting;
+          await c.query('INSERT INTO retake_registrations(retake_id,debt_id,registered_by,registration_method) VALUES($1,$2,$3,\'staff\')',[meeting.id,debt.id,u.id]);
+          await c.query("INSERT INTO debt_events(debt_id,actor_id,event,note) VALUES($1,$2,'registered',$3)",[debt.id,u.id,'Назначена пересдача '+meeting.id]);
+          await c.query("INSERT INTO notifications(recipient_id,event_key,title,message,target_page,target_id) VALUES($1,$2,'Вам назначена пересдача',$3,'debts',$4) ON CONFLICT DO NOTHING",[debt.student_id,'retake-day:'+meeting.id,new Date(meeting.starts_at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' · '+meeting.room,meeting.id]);
+        }
+      }else{
+        await c.query("INSERT INTO notifications(recipient_id,event_key,title,message,target_page,target_id) SELECT DISTINCT d.student_id,$2,'Открыта запись на сдачу долгов',$3,'debts',$1::integer FROM debts d WHERE d.id=ANY($4::int[]) ON CONFLICT DO NOTHING",[r.id,'retake-day:'+r.id,new Date(start).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' · '+r.room,debtIds]);
       }
-      await c.query("INSERT INTO notifications(recipient_id,event_key,title,message,target_page,target_id) SELECT DISTINCT d.student_id,$2,$3,$4,'debts',$1::integer FROM debts d WHERE d.id=ANY($5::int[]) ON CONFLICT DO NOTHING",[r.id,'retake-day:'+r.id,kind==='debt_day'?'Открыта запись на сдачу долгов':'Вам назначена пересдача',new Date(start).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' · '+r.room,debtIds]);
       return r;
     });
   }
   if(method==='POST'&&(m=match(/^\/api\/retakes\/(\d+)\/(cancel|move)$/))){
     const b=await json(req),reason=text(b.reason,1000),move=m[2]==='move';
     return transaction(async c=>{
-      const r=(await rows('SELECT * FROM retakes WHERE id=$1 FOR UPDATE',[id(m[1])],c))[0];
-      if(!r)throw error(404,'Встреча не найдена');await offering(u,r.offering_id,c);
+      const retakeId = id(m[1]);
+      const [reference] = await rows("SELECT id,reserve_of FROM retakes WHERE id=$1", [retakeId], c);
+      if (!reference) throw error(404, "Встреча не найдена");
+      const primaryId = reference.reserve_of ?? reference.id;
+      // Lock both dates in the same order used by registration transfer.
+      const linked = await rows(
+        "SELECT * FROM retakes WHERE id=$1 OR reserve_of=$1 ORDER BY id FOR UPDATE",
+        [primaryId], c,
+      );
+      const r = linked.find(meeting => meeting.id === retakeId);
+      if (!r) throw error(404, "Встреча не найдена");
+      await offering(u,r.offering_id,c);
       if(r.status==='cancelled')throw error(409,'Встреча уже отменена');
       if(r.starts_at<=new Date()||(await rows('SELECT 1 FROM retake_registrations WHERE retake_id=$1 AND result IS NOT NULL',[r.id],c)).length)throw error(409,'Начавшуюся встречу изменять нельзя');
       const start=move?instant(b.starts_at):null,room=move?text(b.room,200):r.room;
       if(move&&new Date(start)<=new Date())throw error(400,'Выберите будущую дату');
+      if (move) {
+        const primary = linked.find(meeting => meeting.id === primaryId);
+        const reserve = linked.find(meeting => meeting.reserve_of === primaryId);
+        if (primary && reserve) {
+          const primaryStart = r.id === primary.id ? start : primary.starts_at;
+          const reserveStart = r.id === reserve.id ? start : reserve.starts_at;
+          if (new Date(reserveStart) <= new Date(primaryStart)) {
+            throw error(409, "Резервная дата должна быть позже основной пересдачи");
+          }
+        }
+      }
       await c.query(move?"UPDATE retakes SET previous_starts_at=starts_at,starts_at=$2,room=$3,change_reason=$4,revision=revision+1 WHERE id=$1":"UPDATE retakes SET status='cancelled',change_reason=$2,revision=revision+1 WHERE id=$1",move?[r.id,start,room,reason]:[r.id,reason]);
       const title=r.kind==='debt_day'?(move?'День сдачи долгов перенесён':'День сдачи долгов отменён'):(move?'Пересдача перенесена':'Пересдача отменена');
       const message=move?new Date(start).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' · '+room+' · '+reason:reason;
@@ -682,9 +742,32 @@ export async function features(req, res, u) {
   }
   if (method === "GET" && p === "/api/retakes")
     return rows(
-      `SELECT r.*,c.title course,(SELECT count(*)::int FROM retake_registrations x WHERE x.retake_id=r.id) booked,COALESCE((SELECT json_agg(e.debt_id) FROM retake_eligibility e JOIN debts d ON d.id=e.debt_id WHERE e.retake_id=r.id AND (d.student_id=$1 OR o.teacher_id=$1 OR $2='coordinator')),'[]') eligible_debt_ids FROM retakes r JOIN offerings o ON o.id=r.offering_id JOIN courses c ON c.id=o.course_id WHERE o.teacher_id=$1 AND $2='teacher' OR $2='coordinator' OR (r.kind='debt_day' AND EXISTS(SELECT 1 FROM retake_eligibility e JOIN debts d ON d.id=e.debt_id WHERE e.retake_id=r.id AND d.student_id=$1)) OR (r.kind='retake' AND EXISTS(SELECT 1 FROM retake_registrations x JOIN debts d ON d.id=x.debt_id WHERE x.retake_id=r.id AND d.student_id=$1)) ORDER BY r.starts_at`,
+      `SELECT r.*,c.title course,(SELECT count(*)::int FROM retake_registrations x WHERE x.retake_id=r.id) booked,COALESCE((SELECT json_agg(e.debt_id) FROM retake_eligibility e JOIN debts d ON d.id=e.debt_id WHERE e.retake_id=r.id AND (d.student_id=$1 OR o.teacher_id=$1 OR $2='coordinator')),'[]') eligible_debt_ids FROM retakes r JOIN offerings o ON o.id=r.offering_id JOIN courses c ON c.id=o.course_id WHERE o.teacher_id=$1 AND $2='teacher' OR $2='coordinator' OR (r.kind='debt_day' AND EXISTS(SELECT 1 FROM retake_eligibility e JOIN debts d ON d.id=e.debt_id WHERE e.retake_id=r.id AND d.student_id=$1)) OR (r.kind='retake' AND (EXISTS(SELECT 1 FROM retake_registrations x JOIN debts d ON d.id=x.debt_id WHERE x.retake_id=r.id AND d.student_id=$1) OR EXISTS(SELECT 1 FROM retake_eligibility e JOIN debts d ON d.id=e.debt_id JOIN retake_registrations x ON x.debt_id=d.id JOIN retakes booked ON booked.id=x.retake_id WHERE e.retake_id=r.id AND d.student_id=$1 AND NOT d.closed AND x.result IS NULL AND booked.status='scheduled' AND COALESCE(booked.reserve_of,booked.id)=COALESCE(r.reserve_of,r.id)))) ORDER BY r.starts_at`,
       [u.id, u.role],
     );
+  if(method==='POST'&&(m=match(/^\/api\/retakes\/(\d+)\/transfer$/))){
+    if(!['student','headman'].includes(u.role))throw error(403,'Перенос доступен студенту');
+    const sourceId=id(m[1]),b=await json(req),targetId=id(b.target_id),debtId=id(b.debt_id);
+    if(sourceId===targetId)throw error(400,'Выберите другую дату');
+    return transaction(async c=>{
+      const meetings=await rows('SELECT * FROM retakes WHERE id=ANY($1::int[]) ORDER BY id FOR UPDATE',[[sourceId,targetId]],c);
+      const source=meetings.find(r=>r.id===sourceId),target=meetings.find(r=>r.id===targetId);
+      if(!source||!target||source.kind!=='retake'||target.kind!=='retake'||source.offering_id!==target.offering_id||
+        (source.reserve_of||source.id)!==(target.reserve_of||target.id))throw error(400,'Выберите основную или резервную дату этой пересдачи');
+      if([source,target].some(r=>r.status!=='scheduled'||new Date(r.starts_at)<=new Date()))throw error(409,'Дата недоступна для переноса');
+      const [debt]=await rows('SELECT * FROM debts WHERE id=$1 FOR UPDATE',[debtId],c);
+      if(!debt||debt.closed||debt.student_id!==u.id||debt.offering_id!==source.offering_id)throw error(403,'Нужна ваша открытая задолженность');
+      const [booking]=await rows('SELECT * FROM retake_registrations WHERE retake_id=$1 AND debt_id=$2 FOR UPDATE',[sourceId,debtId],c);
+      if(!booking||booking.result)throw error(409,'Нет открытой записи для переноса');
+      if(!(await rows('SELECT 1 FROM retake_eligibility WHERE retake_id=$1 AND debt_id=$2',[targetId,debtId],c)).length)throw error(403,'Резервная дата вам недоступна');
+      const [{n}]=await rows('SELECT count(*)::int n FROM retake_registrations WHERE retake_id=$1',[targetId],c);
+      if(n>=target.capacity)throw error(409,'Свободных мест нет');
+      await c.query('UPDATE retake_registrations SET retake_id=$1,registered_at=now(),registered_by=$2,registration_method=\'student\' WHERE retake_id=$3 AND debt_id=$4',[targetId,u.id,sourceId,debtId]);
+      await c.query("INSERT INTO debt_events(debt_id,actor_id,event,note) VALUES($1,$2,'transferred',$3)",[debtId,u.id,'Перенос с '+sourceId+' на '+targetId]);
+      await c.query("INSERT INTO notifications(recipient_id,event_key,title,message,target_page,target_id) VALUES($1,$2,'Пересдача перенесена',$3,'debts',$4) ON CONFLICT DO NOTHING",[u.id,'retake-transfer:'+debtId+':'+Date.now(),new Date(target.starts_at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' · '+target.room,target.id]);
+      return {ok:true};
+    });
+  }
   if (method === "POST" && (m = match(/^\/api\/retakes\/(\d+)\/register$/))) {
     if(!["student","headman"].includes(u.role))throw error(403,"Студент записывается самостоятельно");
     const b = await json(req);
@@ -721,8 +804,8 @@ export async function features(req, res, u) {
       )[0].n;
       if (count >= r.capacity) throw error(409, "Свободных мест нет");
       await c.query(
-        "INSERT INTO retake_registrations(retake_id,debt_id) VALUES($1,$2)",
-        [r.id, d.id],
+        "INSERT INTO retake_registrations(retake_id,debt_id,registered_by,registration_method) VALUES($1,$2,$3,'student')",
+        [r.id, d.id, u.id],
       );
       await c.query(
         "INSERT INTO debt_events(debt_id,actor_id,event,note) VALUES($1,$2,'registered',$3)",
@@ -826,14 +909,24 @@ export async function features(req, res, u) {
       return x;
     });
   }
-  if((method==='POST'&&p==='/api/contacts')||(method==='PATCH'&&(m=match(/^\/api\/contacts\/(\d+)$/)))){
-    admin(u);const b=await json(req),telegram=String(b.telegram||'').trim().replace(/^@/,''),email=String(b.email||'').trim();
-    if(telegram&&!/^[a-zA-Z0-9_]{5,32}$/.test(telegram))throw error(400,'Проверьте Telegram: нужен ник без ссылки');
-    if(email&&(email.length>200||!/^\S+@\S+\.\S+$/.test(email)))throw error(400,'Проверьте почту');
-    if(!email&&!telegram)throw error(400,'Укажите почту или Telegram');
-    const values=[text(b.name,150),text(b.position,200),email,telegram];
-    if(method==='POST')return (await rows('INSERT INTO contacts(name,position,email,telegram) VALUES($1,$2,$3,$4) RETURNING *',values))[0];
-    const updated=(await rows('UPDATE contacts SET name=$1,position=$2,email=$3,telegram=$4,verified_at=CURRENT_DATE WHERE id=$5 RETURNING *',[...values,id(m[1])]))[0];if(!updated)throw error(404,'Контакт не найден');return updated;
+  if(method==='POST'&&p==='/api/contacts'){
+    if(!['teacher','coordinator','headman'].includes(u.role))throw error(403,'Недостаточно прав');
+    const b=await json(req),source=u.role==='coordinator'&&b.source!=='profile'?'manual':'profile';
+    const email=String(b.email||'').trim(),telegram=String(b.telegram||'').trim().replace(/^@/,''),phone=String(b.phone||'').trim();
+    if(telegram&&!/^[a-zA-Z0-9_]{5,32}$/.test(telegram))throw error(400,'Проверьте Telegram');
+    if(email&&(email.length>200||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw error(400,'Проверьте почту');
+    if(phone.length>32)throw error(400,'Проверьте телефон');
+    if(!email&&!telegram&&!phone)throw error(400,'Укажите способ связи');
+    const name=source==='profile'?u.name:text(b.name||u.name,150),position=String(b.position||'').slice(0,200);
+    return (await rows('INSERT INTO contacts(name,position,email,telegram,user_id,phone) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[name,position,email,telegram,source==='profile'?u.id:null,phone]))[0];
+  }
+  if(method==='PATCH'&&(m=match(/^\/api\/contacts\/(\d+)$/))){
+    if(!['coordinator','teacher','headman'].includes(u.role))throw error(403,'Недостаточно прав');const b=await json(req),telegram=String(b.telegram||'').trim().replace(/^@/,''),email=String(b.email||'').trim(),phone=String(b.phone||'').trim();
+    if(telegram&&!/^[a-zA-Z0-9_]{5,32}$/.test(telegram))throw error(400,'Проверьте Telegram');
+    if(email&&(email.length>200||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw error(400,'Проверьте почту');
+    if(phone.length>32)throw error(400,'Проверьте телефон');
+    if(!email&&!telegram&&!phone)throw error(400,'Укажите способ связи');
+    const x=(await rows("UPDATE contacts SET name=$1,position=$2,email=$3,telegram=$4,phone=$5,verified_at=CURRENT_DATE WHERE id=$6 AND ($7='coordinator' OR user_id=$8) RETURNING *",[text(b.name,150),String(b.position||'').slice(0,200),email,telegram,phone,id(m[1]),u.role,u.id]))[0];if(!x)throw error(404,'Контакт не найден или недоступен');return x;
   }
   if (
     method === "POST" &&

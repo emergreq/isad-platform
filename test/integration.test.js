@@ -635,11 +635,12 @@ test(
         assert.equal((await request('curator','curation')).data.groups.length,0);
         assert.equal((await request('curator','curation/groups/1/headman','POST',{student_id:2})).status,403);
       });
-      await t.test('demo group merge preserves work identifiers and overlapping memberships',async()=>{
+      await t.test('demo group merge preserves work identifiers and adjacent memberships',async()=>{
         const {mergeDemoGroups}=await import('../scripts/merge-demo-groups.js');
         const old=(await db.query("INSERT INTO groups(name) VALUES('ИСАД-101') RETURNING id")).rows[0].id;
         const target=(await db.query("INSERT INTO groups(name) VALUES('БИВТ-25-6-1') RETURNING id")).rows[0].id;
-        await db.query("INSERT INTO memberships(user_id,group_id,starts_on,ends_on) VALUES(1,$1,'2025-01-01','2026-06-01'),(1,$2,'2026-01-01',NULL)",[old,target]);
+        const member=(await db.query("INSERT INTO users(name,email,password_hash,role) SELECT 'Merge fixture','merge-test@example.org',password_hash,'student' FROM users WHERE id=1 RETURNING id")).rows[0].id;
+        await db.query("INSERT INTO memberships(user_id,group_id,starts_on,ends_on) VALUES($1,$2,'2025-01-01','2025-12-31'),($1,$3,'2026-01-01',NULL)",[member,old,target]);
         const legacy=(await db.query("INSERT INTO offerings(course_id,teacher_id,group_id,semester) VALUES(1,3,$1,'merge-test') RETURNING id",[old])).rows[0].id;
         const canonical=(await db.query("INSERT INTO offerings(course_id,teacher_id,group_id,semester) VALUES(1,3,$1,'merge-test') RETURNING id",[target])).rows[0].id;
         const sid=(await db.query("INSERT INTO sessions(offering_id,title,starts_at) VALUES($1,'Keep session',now()) RETURNING id",[legacy])).rows[0].id;
@@ -648,7 +649,7 @@ test(
         assert.equal((await db.query('SELECT 1 FROM groups WHERE id=$1',[old])).rowCount,0);
         assert.equal((await db.query('SELECT offering_id FROM sessions WHERE id=$1',[sid])).rows[0].offering_id,canonical);
         assert.equal((await db.query('SELECT offering_id FROM materials WHERE id=$1',[mid])).rows[0].offering_id,canonical);
-        const membership=(await db.query('SELECT starts_on::text,ends_on FROM memberships WHERE user_id=1 AND group_id=$1',[target])).rows;
+        const membership=(await db.query('SELECT starts_on::text,ends_on FROM memberships WHERE user_id=$1 AND group_id=$2',[member,target])).rows;
         assert.equal(membership.length,1);assert.equal(membership[0].starts_on,'2025-01-01');assert.equal(membership[0].ends_on,null);
       });
     } finally {

@@ -5,6 +5,8 @@ await pool.query(
 );
 // These migrations were already published on db-improvements under earlier numbers.
 const previousNames = {
+  "032_contact_ownership.sql": "029_contact_ownership.sql",
+  "033_student_retake_registration.sql": "030_student_retake_registration.sql",
   "025_materials_version_positive.sql": "019_materials_version_positive.sql",
   "026_headman_assignments_daterange_intersections_fix.sql": "020_headman_assignments_daterange_intersections_fix.sql",
   "027_stored_files_purpose.sql": "021_stored_files_purpose.sql",
