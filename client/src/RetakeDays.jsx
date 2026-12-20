@@ -1,7 +1,7 @@
 import {moscowToday} from './study-week.js';
 import {isExpiredDebtDay} from './overdue.js';
-import SubjectFilter from './SubjectFilter.jsx';
-import {matchesSubject,matchesStudySearch} from './subject-filter.js';
+import CalendarSubjects,{CalendarSubjectHeader} from './CalendarSubjects.jsx';
+import {matchesSubject,matchesStudySearch,subjectOptions,subjectKey} from './subject-filter.js';
 import FormDialog from './FormDialog.jsx';
 import React,{useState} from 'react';
 import RetakeResults from './RetakeResults.jsx';
@@ -26,10 +26,17 @@ export default function RetakeDays({items=[],registrations=[],debts=[],staff,off
  </article>;})}</div>{!list.length&&<p className="empty">{kind==='retake'?'Пересдачи ещё не назначены':'Дни сдачи долгов ещё не назначены'}</p>}
  </section>;
 }
-export function StudentDebts({data:source,mutate,offerings=[],subjectFilter='',onSubjectChange}){
- const [query,setQuery]=useState('');
+export function StudentDebts({data:source,mutate,offerings=[]}){
+ const [subjectFilter,setSubjectFilter]=useState(''),[query,setQuery]=useState('');
+ const onSubjectChange=value=>{setSubjectFilter(value);setQuery('');};
+ const now=Date.now();
+ const pending=(source.registrations||[]).filter(r=>r.kind==='retake'&&r.status==='scheduled'&&!r.result&&Date.parse(r.starts_at)>now&&(source.debts||[]).some(d=>d.id===r.debt_id&&!d.closed));
+ const nextMeetings=[...new Map(pending.map(r=>[r.retake_id,r])).values()].sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
+ const subjectItems=[...(source.debts||[]),...(source.retakes||[])];
+ const selected=subjectOptions(offerings,subjectItems).find(o=>o.value===subjectFilter);
  const debtRows=(source.debts||[]).filter(d=>matchesSubject(d,subjectFilter,offerings)&&matchesStudySearch({...d,title:d.reason,description:d.source},query));
  const retakeRows=(source.retakes||[]).filter(r=>matchesSubject(r,subjectFilter,offerings));
  const data={...source,debts:debtRows,retakes:retakeRows,registrations:(source.registrations||[]).filter(r=>matchesSubject(r,subjectFilter,offerings))};
- return <><SubjectFilter offerings={offerings} items={[...(source.debts||[]),...(source.retakes||[])]} value={subjectFilter} onChange={onSubjectChange} query={query} onQuery={setQuery}/><h2>Мои задолженности</h2><div className="debt-list">{(data.debts||[]).map(d=><article key={d.id}><div className="section-head"><h3>{d.course}</h3><span className={'debt-state '+(d.closed?'closed':'')}>{d.closed?'Закрыта':d.retake_required?'Требуется пересдача':'Открыта'}</span></div><p>{d.reason}</p>{(data.registrations||[]).filter(x=>x.debt_id===d.id).map(x=><div className="debt-registration" key={x.retake_id}><span>{names[x.kind]} · {when(x.starts_at)} · {x.room}<br/>{x.status==='cancelled'?'Встреча отменена':x.result==='passed'?'Сдано':x.result==='failed'?'Не сдано':x.kind==='retake'?'Назначено преподавателем':'Вы записаны'}</span></div>)}</article>)}</div>{!data.debts?.length&&<p className="empty">Задолженностей нет</p>}<RetakeDays items={data.retakes} registrations={data.registrations} debts={data.debts} mutate={mutate}/></>;
+ return <><section className="next-retakes"><h2>Мои ближайшие пересдачи</h2>{nextMeetings.length?nextMeetings.map(r=><button type="button" className="next-retake-row" key={r.retake_id} onClick={()=>onSubjectChange(subjectKey(r,offerings))}><span><strong>{r.course}</strong><small>{when(r.starts_at)} МСК · {r.room}</small></span><span className="tag">Вы записаны →</span></button>):<p>Ближайших назначенных пересдач пока нет.</p>}</section>
+ {!subjectFilter?<><h2>Предметы</h2><CalendarSubjects offerings={offerings} items={subjectItems} onSelect={onSubjectChange}/></>:<><CalendarSubjectHeader subject={selected?.label||'Предмет'} onBack={()=>onSubjectChange('')}/><label className="calendar-search">Поиск задолженности<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название работы"/></label><h2>Мои задолженности</h2><div className="debt-list">{(data.debts||[]).map(d=><article key={d.id}><div className="section-head"><h3>{d.course}</h3><span className={'debt-state '+(d.closed?'closed':'')}>{d.closed?'Закрыта':d.retake_required?'Требуется пересдача':'Открыта'}</span></div><p>{d.reason}</p>{(data.registrations||[]).filter(x=>x.debt_id===d.id).map(x=><div className="debt-registration" key={x.retake_id}><span>{names[x.kind]} · {when(x.starts_at)} · {x.room}<br/>{x.status==='cancelled'?'Встреча отменена':x.result==='passed'?'Сдано':x.result==='failed'?'Не сдано':x.kind==='retake'?'Назначено преподавателем':'Вы записаны'}</span></div>)}</article>)}</div>{!data.debts?.length&&<p className="empty">Задолженностей нет</p>}<RetakeDays items={data.retakes} registrations={data.registrations} debts={(source.debts||[]).filter(d=>matchesSubject(d,subjectFilter,offerings))} mutate={mutate}/></>}</>;
 }

@@ -1,7 +1,7 @@
 import {overdueLabel} from './overdue.js';
 import WeekNavigation from './WeekNavigation.jsx';
 import {weekRange,assessmentVisibleInWeek} from './study-week.js';
-import SubjectFilter from './SubjectFilter.jsx';
+
 import {matchesSubject,matchesStudySearch,subjectKey} from './subject-filter.js';
 import {useDeepFocus} from './navigation.js';
 import React,{useEffect,useState,useRef} from 'react';
@@ -21,6 +21,7 @@ export default function AssessmentBook({api,me,offerings=[],staff,onChanged,newH
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(t);},[]);
  const currentItems=items.filter(item=>item.access!=='history');
  const historicalItems=items.filter(item=>item.access==='history');
+
  const pointsByOffering=new Map(currentItems.filter(item=>item.offering_points&&matchesSubject(item,subjectFilter,allOfferings)).map(item=>[item.offering_id,item]));
  const focus=activeView?targetFocus||'':location.hash.split('/')[1]?.split('?')[0]||'';
  const handledFocus=useRef('');
@@ -45,10 +46,12 @@ export default function AssessmentBook({api,me,offerings=[],staff,onChanged,newH
   <button type="button" aria-pressed={!archive} onClick={() => setArchive(false)}>Текущие</button>
   <button type="button" aria-pressed={archive} onClick={() => setArchive(true)}>История после перевода</button>
  </div>}
+ {!editor&&error&&<p className="error" role="alert">{error}</p>}
+ {!subjectFilter?<div id="work-results" role="tabpanel" aria-labelledby={(activeView?'calendar-tab-':'work-tab-')+activeType}><p className="empty">Открываем предмет…</p></div>:<>
  {archive && !staff ? <section id="work-results" role="tabpanel" aria-labelledby={(activeView?'calendar-tab-':'work-tab-')+activeType} aria-label="История после перевода">
   {error && <p className="error" role="alert">{error}</p>}
   <div className="cards assessment-list">
-   {historicalItems.map(a => <article key={a.id} id={'assessment-'+a.id}>
+   {historicalItems.filter(a=>matchesSubject(a,subjectFilter,allOfferings)).map(a => <article key={a.id} id={'assessment-'+a.id}>
     <div className="meta">{a.course} · Срок {when(a.due_at)}</div>
     <h3>{a.title}</h3>
     {a.description && <p>{a.description}</p>}
@@ -63,16 +66,16 @@ export default function AssessmentBook({api,me,offerings=[],staff,onChanged,newH
     {a.result?.feedback && <p className="assessment-feedback">{a.result.feedback}</p>}
    </article>)}
   </div>
-  {!historicalItems.length && <p className="empty">В истории пока нет заданий</p>}
+  {!historicalItems.some(a=>matchesSubject(a,subjectFilter,allOfferings)) && <p className="empty">В истории пока нет заданий</p>}
  </section> : <>
  {!staff && pointsByOffering.size > 0 && <section className="assessment-points" aria-label="Баллы по предметам">
   <h3>Баллы за проверенные работы</h3>
   <ul>
    {[...pointsByOffering.values()].map(item => <li key={item.offering_id}>
-    <div className="assessment-subject-row"><a href={'#homework?subject='+encodeURIComponent(subjectKey(item,allOfferings))} onClick={()=>onSubjectChange(subjectKey(item,allOfferings))}>{item.course} →</a><strong>{item.offering_points.points == null
+    <div className="assessment-subject-row"><span>{item.course}</span><strong>{item.offering_points.points == null
       ? 'Пока нет баллов'
       : item.offering_points.points+' / '+item.offering_points.maximum+' баллов'}</strong></div>
-    <details className="assessment-points-subject" open={subjectFilter?true:undefined}><summary>Проверенные работы</summary>
+    <details className="assessment-points-subject"><summary>Проверенные работы</summary>
      <ul className="assessment-points-works">
       {currentItems.filter(a=>a.offering_id===item.offering_id&&a.result?.reviewed_at).map(a=><li key={a.id}>
        <a href={'#homework/assessment-'+a.id}><small>{kinds[a.kind]}</small>{a.title}</a>
@@ -88,15 +91,15 @@ export default function AssessmentBook({api,me,offerings=[],staff,onChanged,newH
  {!['coursework','exam'].includes(activeType)&&<div className="assessment-period">
   <WeekNavigation value={studyWeek} onChange={onWeekChange}/>
  </div>}
- <SubjectFilter offerings={allOfferings} items={currentItems} value={subjectFilter} onChange={onSubjectChange} query={query} onQuery={setQuery}/>
- {!editor&&error&&<p className="error" role="alert">{error}</p>}
+ <label className="calendar-search">Поиск<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или тема" maxLength={200}/></label>
  <div id="work-results" role="tabpanel" aria-labelledby={(activeView?'calendar-tab-':'work-tab-')+activeType} className="assessment-sections">{workTabs.filter(([kind])=>kind===activeType).map(([kind,title])=>{
  const works=currentItems.filter(a=>a.kind===kind&&assessmentVisibleInWeek(a,studyWeek,staff)&&matchesSubject(a,subjectFilter,allOfferings)&&matchesStudySearch(a,query));
  return <section className="assessment-category" key={kind} aria-label={title}>
- {kind==='coursework'?React.cloneElement(courseworkHeader,{offerings:scopedOfferings}):<div className="section-head"><h2>{title}{subjectFilter&&currentItems.find(a=>matchesSubject(a,subjectFilter,allOfferings))?' · '+currentItems.find(a=>matchesSubject(a,subjectFilter,allOfferings)).course:''}</h2>{kind==='homework'?newHomework:staff&&<button className="primary" onClick={()=>{setError('');setEditor({mode:'create',kind});}}>+ {kinds[kind]}</button>}</div>}
+ {kind==='coursework'?React.cloneElement(courseworkHeader,{offerings:scopedOfferings}):<div className="section-head"><h2>{title}</h2>{kind==='homework'?newHomework:staff&&<button className="primary" onClick={()=>{setError('');setEditor({mode:'create',kind});}}>+ {kinds[kind]}</button>}</div>}
  <div className="cards assessment-list">{works.map(a=><article key={a.id} id={'assessment-'+a.id} className={!staff&&a.result?.decision!=='accepted'&&a.result?.decision!=='submitted'&&Date.parse(a.due_at)<now?'assessment-overdue':''}><div className="meta">{kinds[a.kind]}{a.submission_format==='contest'?' · Контест':''} · {a.course} · {a.all_day?new Date(a.due_at).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long'}):when(a.due_at)}</div><h3>{a.title}</h3>{a.description&&<p>{a.description}</p>}{staff?<p className="meta">На проверке: {a.totals?.review||0} · Принято: {a.totals?.accepted||0}</p>:<p><b>{states[a.result?.decision]||'Не отправлено'}</b>{overdueLabel(a.due_at,a.result,now)&&<small className="assessment-feedback" style={{color:'#9a4a0a'}}>{overdueLabel(a.due_at,a.result,now)}</small>}{a.result?.points!=null&&` · ${a.result.points} / ${a.max_points} баллов`}{a.result?.grade&&` · Оценка: ${a.result.grade}`}{a.result?.contest_participant_id&&<small className="assessment-feedback">Номер / ID контеста: {a.result.contest_participant_id}</small>}{a.result?.feedback&&<small className="assessment-feedback">{a.result.feedback}</small>}</p>}<div className="toolbar">{a.event_url&&<a href={a.event_url} target="_blank" rel="noreferrer">Ссылка ↗</a>}{a.kind==='coursework'&&courseworks.find(c=>c.id===a.event_id)?.requirements_url&&<a href={courseworks.find(c=>c.id===a.event_id).requirements_url} target="_blank" rel="noreferrer">Требования ↗</a>}<button className="primary" disabled={!staff&&a.result?.decision==='accepted'} onClick={()=>open(a)}>{staff?'Журнал результатов':a.result?.decision==='accepted'?'Принято':a.result?'Моя работа':Date.parse(a.due_at)<now?'Сдать с просрочкой':'Сдать'}</button>{staff&&<button className="link" onClick={()=>{setError('');setEditor({mode:'maximum',a});}}>Настройки · {a.max_points} баллов</button>}{staff&&onEditEvent&&calendarEvents.some(e=>e.assessment_id===a.id&&e.source_type==='event')&&<button className="link" onClick={()=>onEditEvent(calendarEvents.find(e=>e.assessment_id===a.id&&e.source_type==='event'))}>Изменить событие</button>}</div></article>)}</div>{!works.length&&<p className="empty">{subjectFilter||query?'Работ по выбранным условиям нет':['coursework','exam'].includes(kind)?'Пока нет работ':'На этой неделе работ нет'}</p>}
  </section>;
  })}</div>
+ </>}
  </>}
  {editor&&<FormDialog onClose={()=>setEditor(null)} busy={busy} label={editor.a?.title||kinds[editor.kind]||'Новая работа'}><form className="form-panel" onSubmit={save}><h3>{editor.mode==='create'?kinds[editor.kind]:editor.a.title}</h3>
  {editor.mode==='create'?<><div className="form-grid"><label>Предмет<select name="offering_id" required defaultValue={scopedOfferings.length===1?scopedOfferings[0].id:''}><option value="" disabled>Выберите предмет</option>{scopedOfferings.map(o=><option key={o.id} value={o.id}>{o.course||o.title}</option>)}</select></label><input name="kind" type="hidden" value={editor.kind}/><label>Название<input name="title" maxLength={220} required/></label><label>Дата и время (МСК)<input name="due_at" type="datetime-local" required/></label><label>Максимум баллов<input name="max_points" type="number" min="0.01" max="999999" step="0.01" defaultValue="100" required/></label></div><label>Условия<textarea name="description" maxLength={6000}/></label>{editor.kind==='test'&&<ContestSettings/>}</>

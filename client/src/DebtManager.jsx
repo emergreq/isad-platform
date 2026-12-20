@@ -1,11 +1,16 @@
 import FormDialog from './FormDialog.jsx';
 import React,{useEffect,useState} from 'react';
 import RetakeDays from './RetakeDays.jsx';
+import CalendarSubjects,{CalendarSubjectHeader} from './CalendarSubjects.jsx';
+import {matchesSubject,subjectOptions} from './subject-filter.js';
 const when=v=>new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
 export default function DebtManager({data,offerings,api,mutate,edit}){
  const [off,setOff]=useState(''),[group,setGroup]=useState(''),[query,setQuery]=useState(''),[status,setStatus]=useState('open'),[works,setWorks]=useState([]),[students,setStudents]=useState([]),[selected,setSelected]=useState([]),[form,setForm]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{api('assessments').then(setWorks).catch(e=>setError(e.message));},[]);
- const oid=off||String(offerings[0]?.id||'');
+ const [subject,setSubject]=useState('');
+ const subjectOfferings=offerings.filter(o=>matchesSubject({offering_id:o.id,course:o.title},subject,offerings));
+ const oid=subject?(subjectOfferings.some(o=>String(o.id)===off)?off:String(subjectOfferings[0]?.id||'')):'';
+ const subjectTitle=subjectOptions(offerings).find(o=>o.value===subject)?.label;
  useEffect(()=>{let active=true;setStudents([]);setSelected([]);setGroup('');setError('');if(oid)api(`offerings/${oid}/students`).then(v=>{if(active)setStudents(v);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[oid]);
  const groups = offerings.find(o => String(o.id) === oid)?.group_names || [];
  const visible=students.filter(s=>(!group||s.group_name===group)&&s.name.toLocaleLowerCase('ru').includes(query.trim().toLocaleLowerCase('ru'))).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
@@ -13,7 +18,8 @@ export default function DebtManager({data,offerings,api,mutate,edit}){
  const retakes=(data.retakes||[]).filter(r=>String(r.offering_id)===oid);
  const registrations=data.registrations||[];
  async function save(e){e.preventDefault();setBusy(true);setError('');const f=new FormData(e.currentTarget);try{if(form==='debt'){if(!selected.length)throw Error('Выберите студентов');await mutate('debts',{offering_id:oid,student_ids:selected,reason:f.get('reason'),source:f.get('source'),assessment_id:f.get('assessment_id')||null});setSelected([]);}else{await mutate('retakes',{offering_id:oid,starts_at:f.get('starts_at')+':00+03:00',room:f.get('room'),capacity:Number(f.get('capacity'))});}setForm('');}catch(e){setError(e.message);}finally{setBusy(false);}}
- return <section className="debt-manager"><div className="filters"><label>Предмет<select value={oid} onChange={e=>{setOff(e.target.value);setForm('');}}>{offerings.map(o=><option value={o.id} key={o.id}>{o.title}</option>)}</select></label><label>Группа<select value={group} onChange={e=>{setGroup(e.target.value);setSelected([]);}}><option value="">Все группы</option>{groups.map(g=><option key={g}>{g}</option>)}</select></label><label>Студент<input placeholder="Поиск по ФИО" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
+ if(!subject)return <CalendarSubjects offerings={offerings} onSelect={setSubject}/>;
+ return <section className="debt-manager"><CalendarSubjectHeader subject={subjectTitle||'Предмет'} onBack={()=>{setSubject('');setOff('');setForm('');}}/><div className="filters">{subjectOfferings.length>1&&<label>Преподавание<select value={oid} onChange={e=>{setOff(e.target.value);setForm('');}}>{subjectOfferings.map(o=><option value={o.id} key={o.id}>{(o.group_names||[o.group_name]).join(' + ')}</option>)}</select></label>}<label>Группа<select value={group} onChange={e=>{setGroup(e.target.value);setSelected([]);}}><option value="">Все группы</option>{groups.map(g=><option key={g}>{g}</option>)}</select></label><label>Студент<input placeholder="Поиск по ФИО" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
  <div className="debt-manager-columns"><section className="debt-manager-retakes"><RetakeDays items={retakes} registrations={registrations} staff offeringId={oid} defaultGroup={group} debts={(data.debts||[]).filter(d=>String(d.offering_id)===oid)} mutate={mutate} offerings={offerings} assessments={works} sessions={data.sessions||[]}/> </section><section className="debt-manager-debts">
  <div className="debt-manager-heading"><h2>Задолженности <small>{debts.length}</small></h2><label>Показать<select value={status} onChange={e=>setStatus(e.target.value)}><option value="open">Открытые</option><option value="closed">Закрытые</option><option value="retake">Требуется пересдача</option><option value="all">Все</option></select></label></div><button className="primary debt-manager-add" disabled={!oid} onClick={()=>{setForm(form==='debt'?'':'debt');setError('');}}>+ Задолженность</button>
  {error&&<p className="error" role="alert">{error}</p>}
