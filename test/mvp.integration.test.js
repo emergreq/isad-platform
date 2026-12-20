@@ -136,6 +136,27 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    const from=new Date(Date.now()-86400000).toISOString().slice(0,10),to=new Date(Date.now()+4*86400000).toISOString().slice(0,10);
    assert.ok((await request('student',`calendar?from=${from}&to=${to}`)).data.some(x=>x.source_type==='homework'&&x.source_id===task.data.id));
   });
+  await t.test('external contest is graded for the correct student and persists through deadline week',async()=>{
+   const created=await request('teacher','calendar-events','POST',{offering_id:1,kind:'deadline',title:'External contest regression',event_date:'2099-01-14',url:'https://example.org/contest'});
+   assert.equal(created.status,200);
+   await db.query("UPDATE calendar_events SET created_at='2099-01-01T12:00:00+03:00' WHERE id=$1",[created.data.id]);
+   await db.query("UPDATE assessments SET created_at='2099-01-01T12:00:00+03:00' WHERE event_id=$1",[created.data.id]);
+   const a=(await request('teacher','assessments')).data.find(a=>a.event_id===created.data.id);
+   assert.equal(a.kind,'homework');assert.equal(a.all_day,true);assert.equal(a.event_url,'https://example.org/contest');
+   for(const [from,to] of [['2098-12-29','2099-01-04'],['2099-01-05','2099-01-11'],['2099-01-12','2099-01-18']]){
+    const list=await request('student','calendar?active_work=true&from='+from+'&to='+to);
+    assert.equal(list.status,200);
+    assert.ok(list.data.some(x=>x.assessment_id===a.id),from);
+   }
+   const next=await request('student','calendar?active_work=true&from=2099-01-19&to=2099-01-25');
+   assert.ok(!next.data.some(x=>x.assessment_id===a.id));
+   assert.equal((await request('teacher2','assessments/'+a.id+'/roster')).status,404);
+   const results={rows:[{student_id:1,decision:'accepted',points:42,grade:5,version:0}]};
+   assert.equal((await request('teacher','assessments/'+a.id+'/results','POST',results)).status,200);
+   const own=(await request('student','assessments')).data.find(x=>x.id===a.id);
+   assert.equal(Number(own.result.points),42);assert.equal(own.result.grade,5);assert.ok(own.result.reviewed_at);
+   assert.ok(!(await request('other','assessments')).data.some(x=>x.id===a.id));
+  });
   await t.test('schedule displays published class announcements for the right group',async()=>{
    const week=(await request('teacher','schedule')).data;
    const event_date=week.week_from;

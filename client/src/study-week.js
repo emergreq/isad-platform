@@ -5,3 +5,11 @@ export function weekRange(day=moscowToday()){
 }
 export function shiftWeek(from,offset){return weekRange(new Date(Date.parse(from+'T12:00:00Z')+offset*7*86400000).toISOString().slice(0,10)).from;}
 export function inStudyWeek(value,from){if(!value)return false;const date=/^\d{4}-\d{2}-\d{2}$/.test(value)?value:moscowToday(value);const range=weekRange(from);return date>=range.from&&date<=range.to;}
+
+export function workVisibleInWeek(due,created,from){
+ if(!due)return false;
+ const day=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)?value:moscowToday(value);
+ const range=weekRange(from),deadline=day(due);
+ const published=created?day(created):deadline;
+ return deadline>=range.from&&((published<deadline?published:deadline)<=range.to);
+}

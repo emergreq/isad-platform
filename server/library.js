@@ -21,7 +21,7 @@ export async function indexFile(file,material){
     const doc=await task.promise;if(doc.numPages>1500)throw Error('Слишком много страниц');
     for(let n=1;n<=doc.numPages;n++){const page=await doc.getPage(n);const content=await page.getTextContent();pages.push({page:n,text:content.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')});page.cleanup();}
    }finally{await task.destroy();}
-  }else if(/\.(py|cpp|sql|dbml|ya?ml|txt|md|json)$/i.test(file.original_name)){pages=[{page:1,text:bytes.toString('utf8')}];}
+  }else if(/\.(py|cpp|js|sql|dbml|ya?ml|txt|md|json)$/i.test(file.original_name)){pages=[{page:1,text:bytes.toString('utf8')}];}
   if(file.mime==='application/zip'||/\.html$/i.test(file.original_name)){await pool.query("UPDATE stored_files SET status='reference',page_count=NULL,error=NULL WHERE id=$1",[file.id]);return;}
   if(!pages.length||!pages.some(x=>x.text.trim())){await pool.query("UPDATE stored_files SET status='reference',page_count=$2,error='Нет извлекаемого текста; файл доступен для скачивания' WHERE id=$1",[file.id,pages.length]);return;}
   await assistantCall('/internal/index',{file_id:file.id,material_id:material.id,title:material.title,version:material.version,checksum:file.checksum,pages},120000);
@@ -34,8 +34,8 @@ export function saveFile(bytes,filename,owner,materialId=null,purpose='personal'
 }
 
 function fileType(bytes, filename) {
- const ext=extname(filename).toLowerCase();const types={'.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.py':'text/plain','.cpp':'text/plain','.sql':'text/plain','.dbml':'text/plain','.yml':'text/plain','.yaml':'text/plain','.txt':'text/plain','.md':'text/plain','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.zip':'application/zip','.html':'application/octet-stream'};
- if(!types[ext])throw fail(400,'Поддерживаются PDF, DOCX, PY, CPP, SQL, DBML, YAML, TXT, MD, XLSX, ZIP и HTML');
+ const ext=extname(filename).toLowerCase();const types={'.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.py':'text/plain','.cpp':'text/plain','.js':'text/plain','.sql':'text/plain','.dbml':'text/plain','.yml':'text/plain','.yaml':'text/plain','.txt':'text/plain','.md':'text/plain','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.zip':'application/zip','.html':'application/octet-stream'};
+ if(!types[ext])throw fail(400,'Поддерживаются PDF, DOCX, PY, CPP, JS, SQL, DBML, YAML, TXT, MD, XLSX, ZIP и HTML');
  if(!bytes.length||bytes.length>25*1024*1024)throw fail(413,'Размер файла: от 1 байта до 25 МБ');
  if(ext==='.pdf'&&bytes.subarray(0,5).toString()!=='%PDF-')throw fail(400,'Некорректный PDF');
  if(['.xlsx','.docx','.zip'].includes(ext)&&bytes.subarray(0,2).toString()!=='PK')throw fail(400,'Некорректный ZIP-формат файла');

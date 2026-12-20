@@ -1,6 +1,6 @@
 import {activeSchedule} from './schedule-publications.js';
 import {tasksForSession} from '../client/src/session-tasks.js';
-import {weekRange} from '../client/src/study-week.js';
+import {weekRange,workVisibleInWeek} from '../client/src/study-week.js';
 import {pool,transaction} from './db.js';
 import {libraryRoutes} from './library.js';
 import {setProfileSubgroup} from './profile-group.js';
@@ -19,15 +19,15 @@ const staff=u=>{if(!['teacher','coordinator'].includes(u.role))throw fail(403,'�
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const str=v=>typeof v==='string'?v:null;
 const int=v=>Number.isSafeInteger(Number(v))&&v!==null&&v!==''?Number(v):null;
-export async function calendar(u,from,to){
+export async function calendar(u,from,to,{activeWork=false}={}){
  // Календарь собирает база: представление calendar_items + функция calendar_for (db/016).
  // Права доступа, черновики и личные отметки «выполнено» тоже считаются там.
- const items=(await rows('SELECT item FROM calendar_for($1,$2::date,$3::date) AS item',[u.id,from,to])).map(r=>r.item);
+ const items=(await rows('SELECT item FROM calendar_for($1,$2::date,$3::date) AS item',[u.id,from,activeWork?'9999-12-31':to])).map(r=>r.item).filter(item=>item.date<=to||activeWork&&['deadline','test','homework'].includes(item.kind));
  if(!items.length)return items;
- const links=await rows('SELECT id,kind,event_id,homework_id FROM assessments WHERE event_id=ANY($1::int[]) OR homework_id=ANY($2::int[])',[items.filter(x=>x.source_type==='event').map(x=>x.source_id),items.filter(x=>x.source_type==='homework').map(x=>x.source_id)]);
+ const links=await rows('SELECT id,kind,event_id,homework_id,created_at FROM assessments WHERE event_id=ANY($1::int[]) OR homework_id=ANY($2::int[])',[items.filter(x=>x.source_type==='event').map(x=>x.source_id),items.filter(x=>x.source_type==='homework').map(x=>x.source_id)]);
  const sessions=items.filter(x=>x.source_type==='session');
  const tasks=sessions.length?await rows(`SELECT a.id,a.offering_id,a.title,a.kind,a.due_at,h.session_id FROM assessments a LEFT JOIN homework h ON h.id=a.homework_id WHERE a.offering_id=ANY($1::int[]) AND (a.event_id IS NULL OR EXISTS(SELECT 1 FROM calendar_events e WHERE e.id=a.event_id AND e.status='published'))`,[[...new Set(sessions.map(x=>x.offering_id))]]):[];
- return items.map(item=>{const x=item.source_type==='session'?{...item,tasks:tasksForSession({...item,id:item.source_id},tasks)}:item;const a=links.find(a=>x.source_type==='event'?a.event_id===x.source_id:x.source_type==='homework'&&a.homework_id===x.source_id);return a?{...x,assessment_kind:a.kind,assessment_id:a.id}:x;});
+ return items.map(item=>{const x=item.source_type==='session'?{...item,tasks:tasksForSession({...item,id:item.source_id},tasks)}:item;const a=links.find(a=>x.source_type==='event'?a.event_id===x.source_id:x.source_type==='homework'&&a.homework_id===x.source_id);return a?{...x,assessment_kind:a.kind,assessment_id:a.id,created_at:x.created_at??a.created_at}:x;}).filter(item=>!activeWork||!["homework","deadline","test"].includes(item.assessment_kind||item.kind)||workVisibleInWeek(item.date,item.created_at,from));
 }
 export async function mvp(req,res,u){
  const fileResult=await libraryRoutes(req,res,u);if(fileResult!==undefined)return fileResult;
@@ -77,7 +77,7 @@ export async function mvp(req,res,u){
  if(method==='GET'&&p==='/api/calendar'){
   const kind=url.searchParams.get('kind');if(kind){if(!['coursework','exam'].includes(kind))throw fail(400,'Некорректный тип');const all=await calendar(u,'1900-01-01','9999-12-31');return all.filter(x=>(x.assessment_kind||x.kind)===kind);}
   const from=day(url.searchParams.get('from')||today()),to=day(url.searchParams.get('to')||new Date(Date.now()+90*86400000).toISOString().slice(0,10));
-  if(to<from||Date.parse(to)-Date.parse(from)>366*86400000)throw fail(400,'Выберите период до года');return calendar(u,from,to);
+  if(to<from||Date.parse(to)-Date.parse(from)>366*86400000)throw fail(400,'Выберите период до года');return calendar(u,from,to,{activeWork:url.searchParams.get('active_work')==='true'});
  }
  if(method==='GET'&&p==='/api/study-overview'){
   const current=weekRange(),from=day(url.searchParams.get('from')||current.from),to=day(url.searchParams.get('to')||current.to);

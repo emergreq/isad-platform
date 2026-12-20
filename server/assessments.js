@@ -35,7 +35,7 @@ export async function assessments(req,u){
  if (path === '/api/assessments' && req.method === 'GET') {
   const result = await pool.query(`
    WITH visible_work AS (
-    SELECT a.*, c.title AS course, h.session_id, s.title AS session_title,
+    SELECT a.*, c.title AS course, h.session_id, s.title AS session_title, e.url AS event_url, (e.id IS NOT NULL AND e.starts_at IS NULL) AS all_day,
            s.starts_at AS session_starts_at, row_to_json(r) AS result,
            r.points AS earned_points,
            CASE WHEN ${readAccess} THEN 'current' ELSE 'history' END AS access,
@@ -50,6 +50,7 @@ export async function assessments(req,u){
     FROM assessments a
     LEFT JOIN homework h ON h.id=a.homework_id
     LEFT JOIN sessions s ON s.id=h.session_id
+    LEFT JOIN calendar_events e ON e.id=a.event_id
     LEFT JOIN assessment_results r ON r.assessment_id=a.id AND r.student_id=$1
     JOIN offerings o ON o.id=a.offering_id
     JOIN courses c ON c.id=o.course_id
