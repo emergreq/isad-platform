@@ -68,7 +68,12 @@ export async function hybridPages(db, query, allowed, lexicalSearch, {embed = em
     lexicalSearch(db,expanded,allowed,30),
     semanticPages(db,expanded,allowed,30,embed).catch(()=>{onFallback();return [];}),
   ]);
-  if (!semantic.length) return expanded!==query?lexicalSearch(db,query,allowed):lexical.slice(0,8);
+  if (!semantic.length) {
+    const focus=queryFocus(query);
+    if(!focus.length)return expanded!==query?lexicalSearch(db,query,allowed):lexical.slice(0,8);
+    const ranked=lexical.map((row,i)=>({row,score:1/(6+i)+headingPriority(row,focus)*0.22})).sort((a,b)=>b.score-a.score).slice(0,8).map(x=>x.row);
+    return refinePageFragments(db,query,ranked);
+  }
   const pages=fusePages(lexical,semantic,{query});
   return refinePageFragments(db,query,pages);
 }

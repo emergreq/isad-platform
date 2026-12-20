@@ -17,14 +17,16 @@ async function evaluationEmbedding(query,kind) {
 }
 const cases = JSON.parse(await readFile(process.env.RAG_PILOT_CASES || 'docs/rag-eval/cases.json','utf8'));
 const subject = process.env.RAG_PILOT_SUBJECT || 'Базы данных';
+const maxLesson=Number(process.env.RAG_PILOT_MAX_LESSON||11);
+if(!Number.isInteger(maxLesson)||maxLesson<1) throw Error('RAG_PILOT_MAX_LESSON must be a positive integer');
 if(cases.some(example=>example.subject&&example.subject!==subject)) throw Error('Evaluation cases must use the selected subject');
 const portal = new pg.Pool({connectionString:process.env.DATABASE_URL});
 const index = new pg.Pool({connectionString:process.env.ASSISTANT_DATABASE_URL});
 try {
   const {rows:files} = await portal.query(`SELECT f.id,f.original_name,f.checksum FROM stored_files f
     JOIN materials m ON m.id=f.material_id JOIN offerings o ON o.id=m.offering_id JOIN courses c ON c.id=o.course_id
-    WHERE c.title=$1 AND m.published AND NOT f.archived AND f.status='ready' AND ($1<>'Базы данных' OR m.lesson_no BETWEEN 1 AND 11)
-    ORDER BY f.original_name,f.id`,[subject]);
+    WHERE c.title=$1 AND m.published AND NOT f.archived AND f.status='ready' AND ($1<>'Базы данных' OR m.lesson_no BETWEEN 1 AND $2)
+    ORDER BY f.original_name,f.id`,[subject,maxLesson]);
   const allowed = files.map(f=>f.id);
   const coverage = (await index.query(`SELECT count(*)::int AS chunks,count(e.chunk_id)::int AS embedded FROM chunks ch
     JOIN documents d ON d.id=ch.document_id LEFT JOIN chunk_embeddings e ON e.chunk_id=ch.id AND e.model=$2

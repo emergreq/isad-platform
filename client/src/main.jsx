@@ -11,6 +11,8 @@ import FormDialog from './FormDialog.jsx';
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import {progressReply} from "./student-tools.js";
+import CourseGoal from "./CourseGoal.jsx";
 import MvpPages from "./MvpPages.jsx";
 import TodaySchedule from "./TodaySchedule.jsx";
 import Schedule from "./StudySchedule.jsx";
@@ -25,6 +27,7 @@ import CurationPage from "./CurationPage.jsx";
 import ProjectApplicationDialog from './ProjectApplicationDialog.jsx';
 import {teachingGroupLabel} from './teaching-groups.js';
 import {currentRoute,useDeepFocus} from "./navigation.js";
+import "./portal-design.css";
 const menu = [
   ["home", "Главная", "◫"],
   ["calendar", "Календарь", "▦"],
@@ -372,6 +375,8 @@ function App() {
     location.hash=id; setPage(id); setRequirements(null); setEditor(null); setError(""); setQuery(""); setMaterialCourse("");
   };
   const courses = [...new Map((data.offerings || []).map(x => [x.title, x])).values()];
+  const goalCards = ["student","headman"].includes(me?.role)
+    ? progressReply(courses,data.assessments||[],data.debts||[]).cards : [];
   const railDeadlines = weeklyOverview?.deadlines || [];
   const pending = (data.homework || []).filter(x => x.access === "current" && !x.done).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
   const unreadNotifications = (data.notifications || []).filter(x => !x.read_at).length;
@@ -501,6 +506,7 @@ function App() {
                 return <article className={`course-card course-tone-${i % 3}`} key={course.id} id={`course-${course.id}`}>
                   <div className="course-top"><span className="course-monogram">{course.title.split(" ").slice(0, 2).map(x => x[0]).join("").toLocaleUpperCase("ru")}</span><span className="course-group">{(course.group_names||[course.group_name]).join(' + ')}</span></div>
                   <h3>{course.title}</h3><p>{course.semester}</p>{course.assessment_type&&<span className="tag">{assessmentNames[course.assessment_type]}</span>}{course.completion_conditions&&<details className="course-conditions"><summary>Условия закрытия</summary><p className="multiline">{course.completion_conditions}</p></details>}{staff&&(coordinator||course.teacher_id===me.id)&&<button className="link" onClick={()=>setRequirements(course)}>Форма контроля и условия</button>}
+                  {goalCards.some(goal=>goal.offeringId===course.id)&&<CourseGoal goal={goalCards.find(goal=>goal.offeringId===course.id)}/>}
                   <div className="course-bottom"><button className="course-materials-link" aria-label={`Материалы: ${course.title}`} onClick={() => { navigate("materials"); setMaterialCourse(course.title); }}><Icon name="materials" size={17}/><span>Материалы</span><Icon name="arrow" size={17}/></button></div>
                 </article>;
               }) : <p className="empty">Предметы появятся после назначения преподаваний.</p>}

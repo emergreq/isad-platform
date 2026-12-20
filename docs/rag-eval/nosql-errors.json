@@ -1,0 +1,26 @@
+[
+  {
+    "case_id": "mongo03",
+    "kind": "retrieval",
+    "observed": "Эталонная страница 23 отсутствовала в первых пяти результатах.",
+    "expected": "Показать страницу 23 и пояснить, как jsonSchema и required делают model и price обязательными; при необходимости запретить null проверкой типа.",
+    "source": {"file": "Глава 12. NoSQL.pdf", "pages": [23]},
+    "status": "retrieval_rechecked"
+  },
+  {
+    "case_id": "redis02",
+    "kind": "generation",
+    "observed": "Пример применял HSET к ключу, созданному SET. При повторе ключи разделили, но TTL проверялся у другого ключа.",
+    "expected": "SET string:demo old EX 60; SET string:demo new; TTL string:demo возвращает -1. HSET hash:demo field old; EXPIRE hash:demo 60; HSET hash:demo field new; TTL hash:demo остаётся положительным до истечения срока.",
+    "source": {"file": "Глава 13-14. Redis + Elasticsearch.pdf", "pages": [14]},
+    "status": "pending_generation_recheck"
+  },
+  {
+    "case_id": "elastic04",
+    "kind": "retrieval_and_generation",
+    "observed": "Страница о компромиссах была шестой; пример ошибочно утверждал, что ILIKE с шаблоном %ноутбук% не найдёт строку с этим словом.",
+    "expected": "ILIKE находит буквальную подстроку; полнотекстовый поиск поддерживает более содержательное ранжирование и анализ текста. Отдельный индекс требует сопровождения, а асинхронная синхронизация способна задержать видимость новых данных.",
+    "source": {"file": "Глава 13-14. Redis + Elasticsearch.pdf", "pages": [33,44]},
+    "status": "retrieval_rechecked_generation_partial"
+  }
+]
