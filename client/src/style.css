@@ -2021,3 +2021,173 @@ footer { color: #52617a; font-size: 9px; }
 .chat-scope{display:block;color:#526b94;font-size:11px;font-weight:600;margin-bottom:7px}
 .upcoming-sessions{display:grid;background:#fff;border:1px solid #d8e4f8;border-radius:18px;padding:0 22px}.upcoming-session{display:flex;gap:16px;padding:22px 0;border-bottom:1px solid #e3ebf9}.upcoming-session:last-child{border-bottom:0}.upcoming-icon{display:grid;place-items:center;flex-shrink:0;width:46px;height:46px;border-radius:12px;background:#eaf1ff;color:#0649e8}.upcoming-content{min-width:0;flex:1}.upcoming-title{font-weight:600;color:#102850;text-decoration:none;line-height:1.5}.upcoming-title:hover{color:#0649e8;text-decoration:underline}.upcoming-content>p{font-size:12px;color:#607493;margin:7px 0}.upcoming-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.upcoming-actions:empty{display:none}.upcoming-actions a,.calendar-session-tasks a{font-size:12px;color:#0649e8;text-decoration:none;padding:7px 10px;background:#eef4ff;border-radius:8px}.upcoming-actions .upcoming-connect{color:#fff;background:#0649e8}.calendar-session-tasks{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}.calendar-session-tasks>b{font-size:12px}.calendar-session-tasks>span{font-size:12px;color:#607493}@media(max-width:540px){.upcoming-sessions{padding:0 16px}.upcoming-session{gap:12px}.upcoming-icon{width:36px;height:36px}}
 .floating-assistant-toggle{position:fixed;right:24px;bottom:24px;z-index:120;display:flex;align-items:center;gap:9px;min-height:48px;padding:13px 18px;border:0;border-radius:16px;background:#0649e8;color:#fff;font:inherit;font-size:14px;font-weight:600;box-shadow:0 8px 28px #174dac38;cursor:pointer}.floating-assistant-toggle:focus-visible,.floating-assistant-minimize:focus-visible{outline:3px solid #95baff;outline-offset:3px}.floating-assistant-panel{position:fixed;right:24px;bottom:86px;z-index:119;width:min(440px,calc(100vw - 32px));height:min(730px,calc(100dvh - 110px));display:flex;flex-direction:column;border:1px solid #d5e1f8;border-radius:20px;background:#fff;box-shadow:0 12px 55px #16376e29;overflow:hidden}.floating-assistant-panel[hidden]{display:none!important}.floating-assistant-header{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid #e2eafa}.floating-assistant-header h2{margin:0;font-size:17px}.floating-assistant-minimize{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:9px;background:#edf3ff;color:#2452a3;font-size:24px;cursor:pointer}.floating-assistant-panel>.assistant-chat{display:flex;flex-direction:column;min-height:0;flex:1;max-width:none;border:0;border-radius:0;padding:14px}.floating-assistant-panel .chat-log{flex:1;min-height:0;max-height:none}.floating-assistant-panel .chat-controls{margin-bottom:8px}.floating-assistant-panel .chat-controls select{max-width:285px}.floating-assistant-panel .chat-message{max-width:96%;font-size:13px;padding:11px 13px}.floating-assistant-panel .chat-prompts{gap:6px;margin:9px 0}.floating-assistant-panel .chat-prompts button{font-size:11px;padding:6px 9px}.floating-assistant-panel .chat-composer{padding-top:10px;gap:8px}.floating-assistant-panel .chat-composer textarea{max-height:125px;font-size:13px}.floating-assistant-panel .chat-composer>.primary{font-size:12px;padding:11px 13px}.floating-assistant-panel .error{font-size:12px;margin:8px 0 0}@media(max-width:560px){.floating-assistant-panel{right:12px;bottom:82px;width:calc(100vw - 24px);height:calc(100dvh - 108px)}.floating-assistant-toggle{right:14px;bottom:16px}.floating-assistant-panel .chat-composer{flex-direction:row;align-items:flex-end}.floating-assistant-panel .chat-controls select{max-width:calc(100vw - 122px)}}
+
+.assessment-overdue-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: #25436f;
+  cursor: pointer;
+}
+.assessment-overdue-filter input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: #0649e8;
+  cursor: pointer;
+}
+
+.assessment-book {
+  font-family: var(--body);
+  font-size: 14px;
+  color: #102452;
+}
+.assessment-access-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  border-bottom: 1px solid #dce4f1;
+  margin-bottom: 16px;
+}
+.assessment-access-tabs button {
+  padding: 10px 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #52617a;
+  font-size: 14px;
+  font-weight: 500;
+}
+.assessment-access-tabs button[aria-pressed="true"] {
+  border-color: #0649e8;
+  color: #0649e8;
+  font-weight: 600;
+}
+.assessment-points {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid #dce4f1;
+  border-radius: 12px;
+  background: #fff;
+}
+.assessment-points h3 {
+  margin: 0;
+  font: 600 14px/1.5 var(--body);
+}
+.assessment-points ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.assessment-points li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.assessment-points li span:last-child {
+  color: #52617a;
+}
+.assessment-controls {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  margin-bottom: 20px;
+  border: 1px solid #dce4f1;
+  border-radius: 14px;
+  background: #fff;
+}
+.assessment-controls .assessment-tabs,
+.assessment-controls .study-week-nav,
+.assessment-controls .subject-filter,
+.assessment-controls .assessment-overdue-filter {
+  margin: 0;
+}
+.assessment-controls .assessment-tabs [role="tab"] {
+  font-size: 14px;
+  font-weight: 500;
+  padding: 10px 14px;
+  color: #354d72;
+  background: #f4f7fc;
+  border-color: #dce4f1;
+  box-shadow: none;
+}
+.assessment-controls .assessment-tabs [aria-selected="true"] {
+  background: #0649e8;
+  color: #fff;
+  border-color: #0649e8;
+}
+.assessment-week-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.assessment-controls .study-week-nav > span,
+.assessment-controls .study-week-nav .link,
+.assessment-controls .assessment-overdue-filter,
+.assessment-controls .subject-filter > label {
+  font: 400 13px/1.5 var(--body);
+}
+.assessment-controls .study-week-nav > span {
+  font-weight: 500;
+  color: #102452;
+}
+.assessment-controls .subject-filter > label {
+  color: #52617a;
+  gap: 4px;
+}
+.assessment-controls .subject-filter input,
+.assessment-controls .subject-filter select {
+  margin-top: 0;
+}
+.assessment-book .assessment-list.cards {
+  margin-top: 0;
+  gap: 12px;
+}
+.assessment-book .assessment-list > article {
+  padding: 18px 20px;
+}
+.assessment-book .assessment-list .meta {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #52617a;
+}
+.assessment-book .assessment-list h3 {
+  font: 600 17px/1.45 var(--body);
+  margin: 8px 0;
+}
+.assessment-book .assessment-list p {
+  margin: 6px 0;
+  line-height: 1.55;
+  font-size: 14px;
+  color: #354d72;
+}
+.assessment-book .assessment-list p b {
+  font-weight: 500;
+}
+.assessment-book .assessment-list .toolbar {
+  margin: 14px 0 0;
+}
+.assessment-book .assessment-list .toolbar .primary {
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+  background: #0649e8;
+}
+.assessment-book .assessment-list .toolbar .primary:hover:not(:disabled) {
+  background: #0540cb;
+}
+.assessment-book .assessment-list .toolbar .link,
+.assessment-book .assessment-category .empty {
+  font-size: 13px;
+}
