@@ -106,3 +106,11 @@ form label:has(> input[type=checkbox]), form label:has(> input[type=radio]) {
   .course-card { padding: 16px; }
   .profile-group-panel form { align-items: stretch; }
 }
+
+.assessment-list article.assessment-overdue {
+  border-left: 4px solid #b83d39;
+}
+.assessment-overdue .assessment-feedback:first-of-type {
+  color: #9a252c!important;
+  font-weight: 600;
+}

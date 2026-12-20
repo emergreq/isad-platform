@@ -13,3 +13,10 @@ export function workVisibleInWeek(due,created,from){
  const published=created?day(created):deadline;
  return deadline>=range.from&&((published<deadline?published:deadline)<=range.to);
 }
+export function assessmentVisibleInWeek(work,from,staff=false){
+ if(['coursework','exam'].includes(work.kind)||workVisibleInWeek(work.due_at,work.created_at,from)) return true;
+ if(staff||work.result?.decision==='accepted'||!work.due_at)return false;
+ const due=moscowToday(work.due_at);
+ const published=work.created_at?moscowToday(work.created_at):due;
+ return due<weekRange(from).from&&published<=weekRange(from).to;
+}

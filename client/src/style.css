@@ -2059,8 +2059,7 @@ footer { color: #52617a; font-size: 9px; }
   color: #fff;
   border-color: #0649e8;
 }
-.assessment-history-switch button:focus-visible,
-.assessment-overdue-filter input:focus-visible {
+.assessment-history-switch button:focus-visible {
   outline: 3px solid #95baff;
   outline-offset: 2px;
 }
@@ -2109,25 +2108,6 @@ footer { color: #52617a; font-size: 9px; }
 }
 .assessment-period .study-week-nav {
   margin: 0;
-}
-.assessment-overdue-filter {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  color: #25436f;
-  font-size: 13px;
-  line-height: 1.4;
-  cursor: pointer;
-}
-.assessment-overdue-filter input[type=checkbox] {
-  width: 16px;
-  height: 16px;
-  min-height: 0;
-  padding: 0;
-  margin: 0;
-  flex: 0 0 16px;
-  accent-color: #0649e8;
 }
 @media (max-width: 560px) {
   .assessment-points { padding: 14px; }
