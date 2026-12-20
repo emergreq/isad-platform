@@ -1,0 +1,1097 @@
+{
+  "maxLesson": 11,
+  "hitsAt5": 24,
+  "total": 31,
+  "corpus": [
+    {
+      "file": "01-schema.sql",
+      "sha256": "1a39077bcf1e02c932b5c7f12f00f338fadb16502fb01f5ff068a5536c676343"
+    },
+    {
+      "file": "02-data.sql",
+      "sha256": "08ffa583dd94b7ef267eed31414f3b295767e20ffb4ee6e61c150951c211571b"
+    },
+    {
+      "file": "alter-tasks.sql",
+      "sha256": "2a41277a8f5f9661ba85b6e1e49a461499c69492a35cb551c182af8b35013c27"
+    },
+    {
+      "file": "alter-tasks.sql",
+      "sha256": "2a41277a8f5f9661ba85b6e1e49a461499c69492a35cb551c182af8b35013c27"
+    },
+    {
+      "file": "backup.md",
+      "sha256": "d156ec33b4dc00cac605d2261c96bc7fe1efaaf39a5c092b02dd97a4af71788c"
+    },
+    {
+      "file": "break-constraints.sql",
+      "sha256": "0fe75af888063d3a93bec64b9f86e6e3201c2b6680a4a03458e99dd2917a2945"
+    },
+    {
+      "file": "break-constraints.sql",
+      "sha256": "0fe75af888063d3a93bec64b9f86e6e3201c2b6680a4a03458e99dd2917a2945"
+    },
+    {
+      "file": "docker-compose.yml",
+      "sha256": "d1a9e6133aa9ebcd7ffb10c523df6e39738a09e71f6b390ef325f9277e6b15d6"
+    },
+    {
+      "file": "functions-triggers.sql",
+      "sha256": "dc95b73dbd6d104912cbfa15acc57bad1bb298d2d7d0ffce08eed8224dff6523"
+    },
+    {
+      "file": "generate-big-data.sql",
+      "sha256": "2bd149f0bfbbb50ac26ab6b0b849c4c2ae5482fb88750358e219aefb24886637"
+    },
+    {
+      "file": "indexes.sql",
+      "sha256": "fc61113a7a72c685ea6805bd7fc7b9e6a0bc75d53ae9ce095388f022e16e05b2"
+    },
+    {
+      "file": "migration-v2.sql",
+      "sha256": "acd84d1d4c0aca3d476f727ce76432696a7c317eafc0280f6d106987d9c5e0f1"
+    },
+    {
+      "file": "roles.sql",
+      "sha256": "815a8bfe7e29f2b2b6889a41fc2f6c7dae76e977853bc3bfa884802f3d41a1be"
+    },
+    {
+      "file": "schema.sql",
+      "sha256": "1ff90a7f077e352d526d25558b0f7040bbf1cf12bfff3779eab80ca8111fdbe7"
+    },
+    {
+      "file": "schema.sql",
+      "sha256": "1ff90a7f077e352d526d25558b0f7040bbf1cf12bfff3779eab80ca8111fdbe7"
+    },
+    {
+      "file": "seed.sql",
+      "sha256": "4cebe3cce7a1445123bd7c70512933e4085197019cd97569d26ee438ee111d9c"
+    },
+    {
+      "file": "session-a.sql",
+      "sha256": "a08bf47f3d7772e8a900b4d2d5fdd17648e385f955965e83603ac8550bd81a92"
+    },
+    {
+      "file": "session-b.sql",
+      "sha256": "0b634776b7d98b052ccfc5688ad01e89304e86d06243c8d557a0632b4140dd51"
+    },
+    {
+      "file": "shop.dbml",
+      "sha256": "2604f534dc1d345c47c77b6de15fbc9e0fbe56677eb6d00b92dd52011cfe44b8"
+    },
+    {
+      "file": "solutions-05.sql",
+      "sha256": "f70eb45d1d0892973727e2b46b6465d6d8526b9f1b8fff12bfb5a606eed3bb7f"
+    },
+    {
+      "file": "solutions-06.sql",
+      "sha256": "7a127f719fd7db07f8f77ba125e8a2b9137877ad1a7a1654e43efeff887b6ff4"
+    },
+    {
+      "file": "solutions.sql",
+      "sha256": "a719a90acb9f1f9ba47f9e5439892758e30092290c297493974807dba0ae9e10"
+    },
+    {
+      "file": "views.sql",
+      "sha256": "e0248d21cee61c32e8d2a9ca85c6b45f9b006dff811bf0ab15151049f2f1e474"
+    },
+    {
+      "file": "Глава 11. PostgreSQL + Python.pdf",
+      "sha256": "4a5df4f9d71f096723cd5a7a45be71fb64117cf79e2ca81276a6c918f0bfa4cd"
+    },
+    {
+      "file": "Глава 3. DDL.pdf",
+      "sha256": "21b7683d392e052fd08e17be550ccf6f53d417346014c684d9bbf17cddc06306"
+    },
+    {
+      "file": "Глава 4. DML.pdf",
+      "sha256": "e852dd21c3e7d92369c4b83fc6c3c0386079c79896a0630736e68733635106f2"
+    },
+    {
+      "file": "Глава 5. JOIN.pdf",
+      "sha256": "b884a24c716a153603e709f8fb4706d7f86d5f7551398ed3837b4cd29cb068b3"
+    },
+    {
+      "file": "Глава 6. Агрегация и CTE.pdf",
+      "sha256": "def9c8220f2a466b598092e37b35a0a72e7b96a963e348cc3c81a6f98aa5e3d2"
+    },
+    {
+      "file": "Глава 7. Нормализация.pdf",
+      "sha256": "1838f99d955ed207f656e138e7e82b10bab24d058a168c67f6b6dd841041aee4"
+    },
+    {
+      "file": "Глава 8. Индексы.pdf",
+      "sha256": "d944afabeb91a8b416bba50afb7e7ed50af6ed8808e2d8c325d82783d84a5c82"
+    },
+    {
+      "file": "Глава 9. Транзакции.pdf",
+      "sha256": "783d6cc2616c2f96b8ca5ff90a94e2b8206c90bfa0847ef0b5c59064ed20909a"
+    },
+    {
+      "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+      "sha256": "efbcc547610b8e53c4658df22a59ccd2dadc020d03b9dc4a9a944d95cfbbfe57"
+    },
+    {
+      "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+      "sha256": "18791b5a3c0725451ea6284b087ea70bbcd238dadbedb5daa7c00dce4a27aa90"
+    },
+    {
+      "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+      "sha256": "8b37da581acbf085e5c62642cb97089fb1ed12a35598d7527223c4f8581fd5f3"
+    },
+    {
+      "file": "Описание от заказчика.pdf",
+      "sha256": "b5b97884d6555f0147e89db8677dbecf436c69458c6eaf7500bfc19516120286"
+    }
+  ],
+  "results": [
+    {
+      "id": "db01",
+      "rank": 1,
+      "indexedExpectedPages": [
+        9
+      ],
+      "elapsedMs": 936,
+      "top5": [
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 9
+        },
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 7
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 7
+        },
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 8
+        },
+        {
+          "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+          "page": 9
+        }
+      ]
+    },
+    {
+      "id": "db02",
+      "rank": 1,
+      "indexedExpectedPages": [
+        6,
+        7
+      ],
+      "elapsedMs": 1538,
+      "top5": [
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 6
+        },
+        {
+          "file": "Описание от заказчика.pdf",
+          "page": 1
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 22
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 18
+        },
+        {
+          "file": "Глава 7. Нормализация.pdf",
+          "page": 3
+        }
+      ]
+    },
+    {
+      "id": "db03",
+      "rank": 3,
+      "indexedExpectedPages": [
+        11
+      ],
+      "elapsedMs": 894,
+      "top5": [
+        {
+          "file": "Глава 7. Нормализация.pdf",
+          "page": 9
+        },
+        {
+          "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+          "page": 2
+        },
+        {
+          "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+          "page": 11
+        },
+        {
+          "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+          "page": 13
+        },
+        {
+          "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+          "page": 7
+        }
+      ]
+    },
+    {
+      "id": "db04",
+      "rank": 2,
+      "indexedExpectedPages": [
+        13
+      ],
+      "elapsedMs": 1206,
+      "top5": [
+        {
+          "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+          "page": 32
+        },
+        {
+          "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+          "page": 13
+        },
+        {
+          "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+          "page": 25
+        },
+        {
+          "file": "Глава 3. DDL.pdf",
+          "page": 16
+        },
+        {
+          "file": "schema.sql",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "db05",
+      "rank": 6,
+      "indexedExpectedPages": [
+        35
+      ],
+      "elapsedMs": 1569,
+      "top5": [
+        {
+          "file": "Описание от заказчика.pdf",
+          "page": 1
+        },
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 6
+        },
+        {
+          "file": "schema.sql",
+          "page": 1
+        },
+        {
+          "file": "schema.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+          "page": 32
+        }
+      ]
+    },
+    {
+      "id": "db06",
+      "rank": 3,
+      "indexedExpectedPages": [
+        8,
+        9
+      ],
+      "elapsedMs": 1289,
+      "top5": [
+        {
+          "file": "backup.md",
+          "page": 1
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 22
+        },
+        {
+          "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+          "page": 8
+        },
+        {
+          "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+          "page": 9
+        },
+        {
+          "file": "Глава 7. Нормализация.pdf",
+          "page": 7
+        }
+      ]
+    },
+    {
+      "id": "db07",
+      "rank": 2,
+      "indexedExpectedPages": [
+        3
+      ],
+      "elapsedMs": 715,
+      "top5": [
+        {
+          "file": "Глава 3. DDL.pdf",
+          "page": 2
+        },
+        {
+          "file": "Глава 3. DDL.pdf",
+          "page": 3
+        },
+        {
+          "file": "Глава 4. DML.pdf",
+          "page": 3
+        },
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 2
+        },
+        {
+          "file": "Глава 3. DDL.pdf",
+          "page": 23
+        }
+      ]
+    },
+    {
+      "id": "db08",
+      "rank": 1,
+      "indexedExpectedPages": [
+        6,
+        7
+      ],
+      "elapsedMs": 1096,
+      "top5": [
+        {
+          "file": "Глава 3. DDL.pdf",
+          "page": 7
+        },
+        {
+          "file": "functions-triggers.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 8
+        },
+        {
+          "file": "schema.sql",
+          "page": 1
+        },
+        {
+          "file": "schema.sql",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "db09",
+      "rank": null,
+      "indexedExpectedPages": [
+        18
+      ],
+      "elapsedMs": 1188,
+      "top5": [
+        {
+          "file": "schema.sql",
+          "page": 1
+        },
+        {
+          "file": "schema.sql",
+          "page": 1
+        },
+        {
+          "file": "functions-triggers.sql",
+          "page": 1
+        },
+        {
+          "file": "solutions-06.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 4. DML.pdf",
+          "page": 31
+        }
+      ]
+    },
+    {
+      "id": "db10",
+      "rank": null,
+      "indexedExpectedPages": [
+        20
+      ],
+      "elapsedMs": 1815,
+      "top5": [
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 6
+        },
+        {
+          "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+          "page": 15
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 22
+        },
+        {
+          "file": "Описание от заказчика.pdf",
+          "page": 1
+        },
+        {
+          "file": "Глава 3. DDL.pdf",
+          "page": 19
+        }
+      ]
+    },
+    {
+      "id": "db11",
+      "rank": 1,
+      "indexedExpectedPages": [
+        6
+      ],
+      "elapsedMs": 1176,
+      "top5": [
+        {
+          "file": "Глава 4. DML.pdf",
+          "page": 6
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 10
+        },
+        {
+          "file": "migration-v2.sql",
+          "page": 1
+        },
+        {
+          "file": "functions-triggers.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 10
+        }
+      ]
+    },
+    {
+      "id": "db12",
+      "rank": null,
+      "indexedExpectedPages": [
+        9,
+        10
+      ],
+      "elapsedMs": 924,
+      "top5": [
+        {
+          "file": "session-a.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 19
+        },
+        {
+          "file": "migration-v2.sql",
+          "page": 1
+        },
+        {
+          "file": "session-b.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 4. DML.pdf",
+          "page": 11
+        }
+      ]
+    },
+    {
+      "id": "db13",
+      "rank": null,
+      "indexedExpectedPages": [
+        22
+      ],
+      "elapsedMs": 1416,
+      "top5": [
+        {
+          "file": "Глава 4. DML.pdf",
+          "page": 31
+        },
+        {
+          "file": "Глава 6. Агрегация и CTE.pdf",
+          "page": 21
+        },
+        {
+          "file": "indexes.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 14
+        },
+        {
+          "file": "schema.sql",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "db14",
+      "rank": 1,
+      "indexedExpectedPages": [
+        27,
+        30
+      ],
+      "elapsedMs": 611,
+      "top5": [
+        {
+          "file": "Глава 5. JOIN.pdf",
+          "page": 27
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 13
+        },
+        {
+          "file": "migration-v2.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 5. JOIN.pdf",
+          "page": 34
+        },
+        {
+          "file": "solutions-06.sql",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "db15",
+      "rank": 1,
+      "indexedExpectedPages": [
+        33
+      ],
+      "elapsedMs": 1404,
+      "top5": [
+        {
+          "file": "Глава 5. JOIN.pdf",
+          "page": 33
+        },
+        {
+          "file": "views.sql",
+          "page": 1
+        },
+        {
+          "file": "solutions-06.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 5. JOIN.pdf",
+          "page": 35
+        },
+        {
+          "file": "Глава 6. Агрегация и CTE.pdf",
+          "page": 12
+        }
+      ]
+    },
+    {
+      "id": "db16",
+      "rank": 8,
+      "indexedExpectedPages": [
+        18,
+        19
+      ],
+      "elapsedMs": 821,
+      "top5": [
+        {
+          "file": "solutions-05.sql",
+          "page": 1
+        },
+        {
+          "file": "seed.sql",
+          "page": 1
+        },
+        {
+          "file": "solutions-06.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 5. JOIN.pdf",
+          "page": 33
+        },
+        {
+          "file": "Глава 4. DML.pdf",
+          "page": 15
+        }
+      ]
+    },
+    {
+      "id": "db17",
+      "rank": null,
+      "indexedExpectedPages": [
+        26,
+        27
+      ],
+      "elapsedMs": 1400,
+      "top5": [
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 18
+        },
+        {
+          "file": "functions-triggers.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 10
+        },
+        {
+          "file": "solutions.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 16
+        }
+      ]
+    },
+    {
+      "id": "db18",
+      "rank": 1,
+      "indexedExpectedPages": [
+        23
+      ],
+      "elapsedMs": 1785,
+      "top5": [
+        {
+          "file": "Глава 6. Агрегация и CTE.pdf",
+          "page": 23
+        },
+        {
+          "file": "solutions-06.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 6. Агрегация и CTE.pdf",
+          "page": 21
+        },
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 22
+        },
+        {
+          "file": "Глава 4. DML.pdf",
+          "page": 17
+        }
+      ]
+    },
+    {
+      "id": "db19",
+      "rank": 1,
+      "indexedExpectedPages": [
+        10,
+        11
+      ],
+      "elapsedMs": 1758,
+      "top5": [
+        {
+          "file": "Глава 7. Нормализация.pdf",
+          "page": 10
+        },
+        {
+          "file": "Описание от заказчика.pdf",
+          "page": 1
+        },
+        {
+          "file": "Глава 7. Нормализация.pdf",
+          "page": 12
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 13
+        },
+        {
+          "file": "session-a.sql",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "db20",
+      "rank": 3,
+      "indexedExpectedPages": [
+        14,
+        15
+      ],
+      "elapsedMs": 1573,
+      "top5": [
+        {
+          "file": "Описание от заказчика.pdf",
+          "page": 1
+        },
+        {
+          "file": "Глава 7. Нормализация.pdf",
+          "page": 10
+        },
+        {
+          "file": "Глава 7. Нормализация.pdf",
+          "page": 15
+        },
+        {
+          "file": "alter-tasks.sql",
+          "page": 1
+        },
+        {
+          "file": "alter-tasks.sql",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "db21",
+      "rank": 1,
+      "indexedExpectedPages": [
+        13,
+        15
+      ],
+      "elapsedMs": 1015,
+      "top5": [
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 15
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 14
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 13
+        },
+        {
+          "file": "backup.md",
+          "page": 1
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 23
+        }
+      ]
+    },
+    {
+      "id": "db22",
+      "rank": 3,
+      "indexedExpectedPages": [
+        10
+      ],
+      "elapsedMs": 1605,
+      "top5": [
+        {
+          "file": "indexes.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 9
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 10
+        },
+        {
+          "file": "solutions.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 4. DML.pdf",
+          "page": 4
+        }
+      ]
+    },
+    {
+      "id": "db23",
+      "rank": 4,
+      "indexedExpectedPages": [
+        6,
+        10
+      ],
+      "elapsedMs": 1452,
+      "top5": [
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 3
+        },
+        {
+          "file": "seed.sql",
+          "page": 1
+        },
+        {
+          "file": "session-b.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 6
+        },
+        {
+          "file": "migration-v2.sql",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "db24",
+      "rank": 1,
+      "indexedExpectedPages": [
+        20
+      ],
+      "elapsedMs": 1602,
+      "top5": [
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 20
+        },
+        {
+          "file": "session-b.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 16
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 5
+        },
+        {
+          "file": "session-a.sql",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "db25",
+      "rank": 1,
+      "indexedExpectedPages": [
+        3,
+        4
+      ],
+      "elapsedMs": 509,
+      "top5": [
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 4
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 9
+        },
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 7
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 16
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 15
+        }
+      ]
+    },
+    {
+      "id": "db26",
+      "rank": 1,
+      "indexedExpectedPages": [
+        3,
+        5,
+        6
+      ],
+      "elapsedMs": 889,
+      "top5": [
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 5
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 3
+        },
+        {
+          "file": "views.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 21
+        },
+        {
+          "file": "roles.sql",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "db27",
+      "rank": 2,
+      "indexedExpectedPages": [
+        12,
+        14
+      ],
+      "elapsedMs": 1135,
+      "top5": [
+        {
+          "file": "functions-triggers.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 12
+        },
+        {
+          "file": "Глава 6. Агрегация и CTE.pdf",
+          "page": 3
+        },
+        {
+          "file": "Глава 6. Агрегация и CTE.pdf",
+          "page": 29
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 19
+        }
+      ]
+    },
+    {
+      "id": "db28",
+      "rank": 3,
+      "indexedExpectedPages": [
+        19
+      ],
+      "elapsedMs": 988,
+      "top5": [
+        {
+          "file": "roles.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 21
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 19
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 2
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 21
+        }
+      ]
+    },
+    {
+      "id": "db29",
+      "rank": 1,
+      "indexedExpectedPages": [
+        9,
+        10
+      ],
+      "elapsedMs": 1195,
+      "top5": [
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 10
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 9
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 8
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 2
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 17
+        }
+      ]
+    },
+    {
+      "id": "db30",
+      "rank": 1,
+      "indexedExpectedPages": [
+        16,
+        17
+      ],
+      "elapsedMs": 778,
+      "top5": [
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 16
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 17
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 2
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 9
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 4
+        }
+      ]
+    },
+    {
+      "id": "db31",
+      "rank": 3,
+      "indexedExpectedPages": [
+        22,
+        23
+      ],
+      "elapsedMs": 1727,
+      "top5": [
+        {
+          "file": "solutions-06.sql",
+          "page": 1
+        },
+        {
+          "file": "indexes.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 22
+        },
+        {
+          "file": "backup.md",
+          "page": 1
+        },
+        {
+          "file": "Глава 6. Агрегация и CTE.pdf",
+          "page": 15
+        }
+      ]
+    }
+  ]
+}

@@ -186,7 +186,7 @@ async function main(req, res) {
   if (req.method === "GET" && p === "/api/attendance")
     return (
       await pool.query(
-        `SELECT a.session_id,a.status,a.updated_at,s.offering_id,o.course_id,s.title,s.starts_at,c.title course FROM attendance a JOIN sessions s ON s.id=a.session_id JOIN offerings o ON o.id=s.offering_id JOIN courses c ON c.id=o.course_id WHERE a.student_id=$1 ORDER BY s.starts_at DESC`,
+        `SELECT a.session_id,a.status,a.updated_at,s.offering_id,o.course_id,s.title,s.starts_at,s.cancelled,c.title course FROM attendance a JOIN sessions s ON s.id=a.session_id JOIN offerings o ON o.id=s.offering_id JOIN courses c ON c.id=o.course_id WHERE a.student_id=$1 ORDER BY s.starts_at DESC`,
         [u.id],
       )
     ).rows;

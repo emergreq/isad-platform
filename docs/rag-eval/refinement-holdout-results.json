@@ -1,0 +1,530 @@
+{
+  "model": "yandex-text-search-v1-256",
+  "queryExpansion": true,
+  "total": 12,
+  "coverage": {
+    "chunks": 387,
+    "embedded": 387
+  },
+  "corpus": [
+    {
+      "file": "01-schema.sql",
+      "sha256": "1a39077bcf1e02c932b5c7f12f00f338fadb16502fb01f5ff068a5536c676343"
+    },
+    {
+      "file": "02-data.sql",
+      "sha256": "08ffa583dd94b7ef267eed31414f3b295767e20ffb4ee6e61c150951c211571b"
+    },
+    {
+      "file": "alter-tasks.sql",
+      "sha256": "2a41277a8f5f9661ba85b6e1e49a461499c69492a35cb551c182af8b35013c27"
+    },
+    {
+      "file": "alter-tasks.sql",
+      "sha256": "2a41277a8f5f9661ba85b6e1e49a461499c69492a35cb551c182af8b35013c27"
+    },
+    {
+      "file": "backup.md",
+      "sha256": "d156ec33b4dc00cac605d2261c96bc7fe1efaaf39a5c092b02dd97a4af71788c"
+    },
+    {
+      "file": "break-constraints.sql",
+      "sha256": "0fe75af888063d3a93bec64b9f86e6e3201c2b6680a4a03458e99dd2917a2945"
+    },
+    {
+      "file": "break-constraints.sql",
+      "sha256": "0fe75af888063d3a93bec64b9f86e6e3201c2b6680a4a03458e99dd2917a2945"
+    },
+    {
+      "file": "docker-compose.yml",
+      "sha256": "d1a9e6133aa9ebcd7ffb10c523df6e39738a09e71f6b390ef325f9277e6b15d6"
+    },
+    {
+      "file": "functions-triggers.sql",
+      "sha256": "dc95b73dbd6d104912cbfa15acc57bad1bb298d2d7d0ffce08eed8224dff6523"
+    },
+    {
+      "file": "generate-big-data.sql",
+      "sha256": "2bd149f0bfbbb50ac26ab6b0b849c4c2ae5482fb88750358e219aefb24886637"
+    },
+    {
+      "file": "indexes.sql",
+      "sha256": "fc61113a7a72c685ea6805bd7fc7b9e6a0bc75d53ae9ce095388f022e16e05b2"
+    },
+    {
+      "file": "migration-v2.sql",
+      "sha256": "acd84d1d4c0aca3d476f727ce76432696a7c317eafc0280f6d106987d9c5e0f1"
+    },
+    {
+      "file": "roles.sql",
+      "sha256": "815a8bfe7e29f2b2b6889a41fc2f6c7dae76e977853bc3bfa884802f3d41a1be"
+    },
+    {
+      "file": "schema.sql",
+      "sha256": "1ff90a7f077e352d526d25558b0f7040bbf1cf12bfff3779eab80ca8111fdbe7"
+    },
+    {
+      "file": "schema.sql",
+      "sha256": "1ff90a7f077e352d526d25558b0f7040bbf1cf12bfff3779eab80ca8111fdbe7"
+    },
+    {
+      "file": "seed.sql",
+      "sha256": "4cebe3cce7a1445123bd7c70512933e4085197019cd97569d26ee438ee111d9c"
+    },
+    {
+      "file": "session-a.sql",
+      "sha256": "a08bf47f3d7772e8a900b4d2d5fdd17648e385f955965e83603ac8550bd81a92"
+    },
+    {
+      "file": "session-b.sql",
+      "sha256": "0b634776b7d98b052ccfc5688ad01e89304e86d06243c8d557a0632b4140dd51"
+    },
+    {
+      "file": "shop.dbml",
+      "sha256": "2604f534dc1d345c47c77b6de15fbc9e0fbe56677eb6d00b92dd52011cfe44b8"
+    },
+    {
+      "file": "solutions-05.sql",
+      "sha256": "f70eb45d1d0892973727e2b46b6465d6d8526b9f1b8fff12bfb5a606eed3bb7f"
+    },
+    {
+      "file": "solutions-06.sql",
+      "sha256": "7a127f719fd7db07f8f77ba125e8a2b9137877ad1a7a1654e43efeff887b6ff4"
+    },
+    {
+      "file": "solutions.sql",
+      "sha256": "a719a90acb9f1f9ba47f9e5439892758e30092290c297493974807dba0ae9e10"
+    },
+    {
+      "file": "views.sql",
+      "sha256": "e0248d21cee61c32e8d2a9ca85c6b45f9b006dff811bf0ab15151049f2f1e474"
+    },
+    {
+      "file": "Глава 11. PostgreSQL + Python.pdf",
+      "sha256": "4a5df4f9d71f096723cd5a7a45be71fb64117cf79e2ca81276a6c918f0bfa4cd"
+    },
+    {
+      "file": "Глава 3. DDL.pdf",
+      "sha256": "21b7683d392e052fd08e17be550ccf6f53d417346014c684d9bbf17cddc06306"
+    },
+    {
+      "file": "Глава 4. DML.pdf",
+      "sha256": "e852dd21c3e7d92369c4b83fc6c3c0386079c79896a0630736e68733635106f2"
+    },
+    {
+      "file": "Глава 5. JOIN.pdf",
+      "sha256": "b884a24c716a153603e709f8fb4706d7f86d5f7551398ed3837b4cd29cb068b3"
+    },
+    {
+      "file": "Глава 6. Агрегация и CTE.pdf",
+      "sha256": "def9c8220f2a466b598092e37b35a0a72e7b96a963e348cc3c81a6f98aa5e3d2"
+    },
+    {
+      "file": "Глава 7. Нормализация.pdf",
+      "sha256": "1838f99d955ed207f656e138e7e82b10bab24d058a168c67f6b6dd841041aee4"
+    },
+    {
+      "file": "Глава 8. Индексы.pdf",
+      "sha256": "d944afabeb91a8b416bba50afb7e7ed50af6ed8808e2d8c325d82783d84a5c82"
+    },
+    {
+      "file": "Глава 9. Транзакции.pdf",
+      "sha256": "783d6cc2616c2f96b8ca5ff90a94e2b8206c90bfa0847ef0b5c59064ed20909a"
+    },
+    {
+      "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+      "sha256": "efbcc547610b8e53c4658df22a59ccd2dadc020d03b9dc4a9a944d95cfbbfe57"
+    },
+    {
+      "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+      "sha256": "18791b5a3c0725451ea6284b087ea70bbcd238dadbedb5daa7c00dce4a27aa90"
+    },
+    {
+      "file": "Глава_2_Реляционная_модель_Проектирование_схемы (1).pdf",
+      "sha256": "8b37da581acbf085e5c62642cb97089fb1ed12a35598d7527223c4f8581fd5f3"
+    },
+    {
+      "file": "Описание от заказчика.pdf",
+      "sha256": "b5b97884d6555f0147e89db8677dbecf436c69458c6eaf7500bfc19516120286"
+    }
+  ],
+  "metrics": {
+    "lexical": {
+      "hitsAt1": 8,
+      "hitsAt5": 9,
+      "mrrAt8": 0.6944
+    },
+    "semantic": {
+      "hitsAt1": 6,
+      "hitsAt5": 10,
+      "mrrAt8": 0.6632
+    },
+    "hybrid": {
+      "hitsAt1": 8,
+      "hitsAt5": 11,
+      "mrrAt8": 0.7528
+    }
+  },
+  "results": [
+    {
+      "id": "new01",
+      "lexicalRank": 1,
+      "semanticRank": 2,
+      "hybridRank": 1,
+      "lexicalMs": 785,
+      "semanticMs": 4116,
+      "top5": [
+        {
+          "file": "Глава 4. DML.pdf",
+          "page": 19
+        },
+        {
+          "file": "Глава 6. Агрегация и CTE.pdf",
+          "page": 3
+        },
+        {
+          "file": "Глава 6. Агрегация и CTE.pdf",
+          "page": 29
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 20
+        },
+        {
+          "file": "Глава 4. DML.pdf",
+          "page": 31
+        }
+      ]
+    },
+    {
+      "id": "new02",
+      "lexicalRank": 16,
+      "semanticRank": 1,
+      "hybridRank": 3,
+      "lexicalMs": 902,
+      "semanticMs": 7206,
+      "top5": [
+        {
+          "file": "solutions-06.sql",
+          "page": 1
+        },
+        {
+          "file": "indexes.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 6. Агрегация и CTE.pdf",
+          "page": 11
+        },
+        {
+          "file": "functions-triggers.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 4. DML.pdf",
+          "page": 21
+        }
+      ]
+    },
+    {
+      "id": "new03",
+      "lexicalRank": 1,
+      "semanticRank": 2,
+      "hybridRank": 1,
+      "lexicalMs": 909,
+      "semanticMs": 1806,
+      "top5": [
+        {
+          "file": "Глава 6. Агрегация и CTE.pdf",
+          "page": 24
+        },
+        {
+          "file": "Глава 11. PostgreSQL + Python.pdf",
+          "page": 15
+        },
+        {
+          "file": "Глава 6. Агрегация и CTE.pdf",
+          "page": 21
+        },
+        {
+          "file": "solutions-06.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 5. JOIN.pdf",
+          "page": 29
+        }
+      ]
+    },
+    {
+      "id": "new04",
+      "lexicalRank": 1,
+      "semanticRank": 16,
+      "hybridRank": 1,
+      "lexicalMs": 1070,
+      "semanticMs": 970,
+      "top5": [
+        {
+          "file": "Глава 7. Нормализация.pdf",
+          "page": 18
+        },
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 6
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 3
+        },
+        {
+          "file": "indexes.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 3. DDL.pdf",
+          "page": 16
+        }
+      ]
+    },
+    {
+      "id": "new05",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 1049,
+      "semanticMs": 939,
+      "top5": [
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 7
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 6
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 5
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 2
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 3
+        }
+      ]
+    },
+    {
+      "id": "new06",
+      "lexicalRank": null,
+      "semanticRank": 1,
+      "hybridRank": 5,
+      "lexicalMs": 1152,
+      "semanticMs": 923,
+      "top5": [
+        {
+          "file": "indexes.sql",
+          "page": 1
+        },
+        {
+          "file": "views.sql",
+          "page": 1
+        },
+        {
+          "file": "break-constraints.sql",
+          "page": 1
+        },
+        {
+          "file": "Описание от заказчика.pdf",
+          "page": 1
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 9
+        }
+      ]
+    },
+    {
+      "id": "new07",
+      "lexicalRank": 1,
+      "semanticRank": 2,
+      "hybridRank": 1,
+      "lexicalMs": 1416,
+      "semanticMs": 888,
+      "top5": [
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 20
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 16
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 18
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 4
+        },
+        {
+          "file": "Глава 8. Индексы.pdf",
+          "page": 17
+        }
+      ]
+    },
+    {
+      "id": "new08",
+      "lexicalRank": 3,
+      "semanticRank": 3,
+      "hybridRank": 2,
+      "lexicalMs": 1857,
+      "semanticMs": 972,
+      "top5": [
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 17
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 13
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 12
+        },
+        {
+          "file": "session-a.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 16
+        }
+      ]
+    },
+    {
+      "id": "new09",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 1350,
+      "semanticMs": 877,
+      "top5": [
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 21
+        },
+        {
+          "file": "session-a.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 4
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 15
+        },
+        {
+          "file": "Глава 9. Транзакции.pdf",
+          "page": 9
+        }
+      ]
+    },
+    {
+      "id": "new10",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 974,
+      "semanticMs": 871,
+      "top5": [
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 9
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 10
+        },
+        {
+          "file": "seed.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава 4. DML.pdf",
+          "page": 23
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 8
+        }
+      ]
+    },
+    {
+      "id": "new11",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 1398,
+      "semanticMs": 861,
+      "top5": [
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 18
+        },
+        {
+          "file": "roles.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 20
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 22
+        },
+        {
+          "file": "Глава_1_Знакомство_с_базами_данных.pdf",
+          "page": 21
+        }
+      ]
+    },
+    {
+      "id": "new12",
+      "lexicalRank": null,
+      "semanticRank": 8,
+      "hybridRank": null,
+      "lexicalMs": 1165,
+      "semanticMs": 797,
+      "top5": [
+        {
+          "file": "backup.md",
+          "page": 1
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 22
+        },
+        {
+          "file": "migration-v2.sql",
+          "page": 1
+        },
+        {
+          "file": "Глава_10_Серверная_логика_и_безопасность.pdf",
+          "page": 21
+        },
+        {
+          "file": "schema.sql",
+          "page": 1
+        }
+      ]
+    }
+  ]
+}

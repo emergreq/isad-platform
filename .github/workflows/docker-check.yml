@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - db-improvements
+      - main
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read

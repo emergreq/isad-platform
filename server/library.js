@@ -21,7 +21,8 @@ export async function indexFile(file,material){
     const doc=await task.promise;if(doc.numPages>1500)throw Error('Слишком много страниц');
     for(let n=1;n<=doc.numPages;n++){const page=await doc.getPage(n);const content=await page.getTextContent();pages.push({page:n,text:content.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')});page.cleanup();}
    }finally{await task.destroy();}
-  }else if(/\.(sql|dbml|ya?ml|txt|md|json)$/i.test(file.original_name)){pages=[{page:1,text:bytes.toString('utf8')}];}
+  }else if(/\.(py|cpp|sql|dbml|ya?ml|txt|md|json)$/i.test(file.original_name)){pages=[{page:1,text:bytes.toString('utf8')}];}
+  if(file.mime==='application/zip'||/\.html$/i.test(file.original_name)){await pool.query("UPDATE stored_files SET status='reference',page_count=NULL,error=NULL WHERE id=$1",[file.id]);return;}
   if(!pages.length||!pages.some(x=>x.text.trim())){await pool.query("UPDATE stored_files SET status='reference',page_count=$2,error='Нет извлекаемого текста; файл доступен для скачивания' WHERE id=$1",[file.id,pages.length]);return;}
   await assistantCall('/internal/index',{file_id:file.id,material_id:material.id,title:material.title,version:material.version,checksum:file.checksum,pages},120000);
   await pool.query("UPDATE stored_files SET status='ready',page_count=$2,error=NULL WHERE id=$1",[file.id,pages.length]);
@@ -33,11 +34,11 @@ export function saveFile(bytes,filename,owner,materialId=null,purpose='personal'
 }
 
 function fileType(bytes, filename) {
- const ext=extname(filename).toLowerCase();const types={'.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.py':'text/plain','.sql':'text/plain','.dbml':'text/plain','.yml':'text/plain','.yaml':'text/plain','.txt':'text/plain','.md':'text/plain','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
- if(!types[ext])throw fail(400,'Поддерживаются PDF, DOCX, PY, SQL, DBML, YAML, TXT, MD и XLSX');
+ const ext=extname(filename).toLowerCase();const types={'.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.py':'text/plain','.cpp':'text/plain','.sql':'text/plain','.dbml':'text/plain','.yml':'text/plain','.yaml':'text/plain','.txt':'text/plain','.md':'text/plain','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.zip':'application/zip','.html':'application/octet-stream'};
+ if(!types[ext])throw fail(400,'Поддерживаются PDF, DOCX, PY, CPP, SQL, DBML, YAML, TXT, MD, XLSX, ZIP и HTML');
  if(!bytes.length||bytes.length>25*1024*1024)throw fail(413,'Размер файла: от 1 байта до 25 МБ');
  if(ext==='.pdf'&&bytes.subarray(0,5).toString()!=='%PDF-')throw fail(400,'Некорректный PDF');
- if(['.xlsx','.docx'].includes(ext)&&bytes.subarray(0,2).toString()!=='PK')throw fail(400,'Некорректный XLSX');
+ if(['.xlsx','.docx','.zip'].includes(ext)&&bytes.subarray(0,2).toString()!=='PK')throw fail(400,'Некорректный ZIP-формат файла');
  return {ext, mime:types[ext]};
 }
 
@@ -197,8 +198,12 @@ export async function libraryRoutes(req,res,u){
   const b=await json(req);const query=text(b.query,1500);const args=[u.id,u.role];let filter='';
   if(b.course_id){args.push(number(b.course_id));filter+=` AND o.course_id=$${args.length}`;}
   if(b.material_id){args.push(number(b.material_id));filter+=` AND m.id=$${args.length}`;}
-  const allowed=(await pool.query(`SELECT f.id FROM stored_files f JOIN materials m ON m.id=f.material_id JOIN offerings o ON o.id=m.offering_id WHERE m.published AND NOT f.archived AND f.status='ready' AND ${readAccess}${filter}`,args)).rows.map(x=>x.id);
-  try{return await assistantCall('/internal/search',{owner_id:String(u.id),query,explain:b.explain===true,allowed_files:allowed,conversation_id:b.conversation_id||null},b.explain===true?120000:30000);}catch(e){throw fail(503,e.message||'Поиск временно недоступен');}
+  const files=(await pool.query(`SELECT f.id,f.original_name,f.mime FROM stored_files f JOIN materials m ON m.id=f.material_id JOIN offerings o ON o.id=m.offering_id WHERE m.published AND NOT f.archived AND f.status='ready' AND ${readAccess}${filter}`,args)).rows;
+  const fileInfo=new Map(files.map(f=>[f.id,f]));
+  try{
+   const result=await assistantCall('/internal/search',{owner_id:String(u.id),query,explain:b.explain===true,allowed_files:files.map(f=>f.id),conversation_id:b.conversation_id||null},b.explain===true?120000:30000);
+   return {...result,sources:(result.sources||[]).filter(s=>fileInfo.has(s.portal_file_id)).map(s=>({...s,filename:fileInfo.get(s.portal_file_id).original_name,mime:fileInfo.get(s.portal_file_id).mime}))};
+  }catch(e){throw fail(503,e.message||'Поиск временно недоступен');}
  }
  return undefined;
 }

@@ -193,6 +193,10 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    await request('teacher',`projects/${project.id}/roles`,'POST',{title:'Data Scientist',skills:'ML',capacity:1});
    const found=(await request('student','notifications')).data.filter(n=>n.event_key==='project-match:'+project.id);
    assert.equal(found.length,1);assert.equal(found[0].href,'#projects/project-'+project.id);
+   const recommendations=await request('student','assistant/projects','POST',{query:'Найди проект Data Scientist'});
+   assert.equal(recommendations.status,200);
+   assert.ok(recommendations.data.positions.some(r=>r.id===project.id&&r.position==='Data Scientist'&&r.free_places>0));
+   assert.ok(!(await request('teacher','assistant/projects','POST',{query:'Найди проект ML'})).data.positions.some(r=>r.id===project.id));
    assert.ok(!(await request('other','notifications')).data.some(n=>n.event_key==='project-match:'+project.id));
    assert.ok(!(await request('teacher','notifications')).data.some(n=>n.event_key==='project-match:'+project.id));
    await request('student','project-interests','PUT',{topics:['ml'],roles:['data_scientist'],enabled:false});
@@ -209,6 +213,11 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await request('teacher',`sessions/${s.id}/attendance`,'PUT',{student_id:1,status:'absent'})).status,400);
    assert.equal((await request('teacher',`sessions/${s.id}/attendance`,'PUT',{student_id:1,status:'absent',reason:'Исправление'})).status,200);
    assert.equal((await request('teacher',`sessions/${s.id}/roster`)).data.students.find(x=>x.id===1).status,'absent');
+   assert.equal((await request('student','assistant/attendance-summary')).status,403);
+   const teacherAttendance=await request('teacher','assistant/attendance-summary?course_id=1');
+   assert.equal(teacherAttendance.status,200);
+   assert.ok(teacherAttendance.data.some(r=>r.offering_id===1&&r.student_id===1&&r.absent>=1));
+   assert.ok((await request('teacher2','assistant/attendance-summary?course_id=1')).data.length===0);
    assert.equal((await request('student','profile','PATCH',{name:'Тестовый Студент',bio:'',skills:[]})).status,200);
    assert.equal((await request('student','me')).data.name,'Тестовый Студент');
    assert.equal((await request('other','me')).data.name,'other');

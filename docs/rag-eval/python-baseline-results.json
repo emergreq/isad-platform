@@ -1,0 +1,503 @@
+{
+  "model": "yandex-text-search-v1-256",
+  "subject": "Практикум программирования на Python",
+  "queryExpansion": true,
+  "total": 14,
+  "coverage": {
+    "chunks": 486,
+    "embedded": 486
+  },
+  "corpus": [
+    {
+      "file": "Python_OOP_Textbook.md",
+      "sha256": "0ae93ca3de125de56a0639247bbbc8eba627882a58a35ad24a3e0cafd0676b94"
+    },
+    {
+      "file": "Testing_course_README.md",
+      "sha256": "ae722c3dbdf42981545a093797bb5131bc129d8d101bab6faac9489e1813e869"
+    },
+    {
+      "file": "Testing_practice_GUIDE.md",
+      "sha256": "50d6290e71e364f04f3cea3bec23fd016536485a2b99a31e8894ca91c76f32ec"
+    },
+    {
+      "file": "Testing_practice_README.md",
+      "sha256": "e7e5598ac8d2c7ca54e28fde5cabe4fa1b81c926be39fcdfefaa24e242aa718e"
+    },
+    {
+      "file": "lecture_di.md",
+      "sha256": "483d0af6140897aeba8350d872034f31785223d820187790df685f422b661e82"
+    },
+    {
+      "file": "lecture_metrics.md",
+      "sha256": "090ef1efd230a8222011c1c8402f5f2ac0e84fd87fcda8914ee9729801e98509"
+    },
+    {
+      "file": "lecture_patterns_behavioral.md",
+      "sha256": "ccaa0855523168cca06f66394466ef00bc029a91638012ac2ad1082b8b4e0e89"
+    },
+    {
+      "file": "lecture_patterns_creational.md",
+      "sha256": "12300433fb3eec6c035c3d8d6c01ba64f38a880da3d894522bd775b7033d9d15"
+    },
+    {
+      "file": "lecture_patterns_structural.md",
+      "sha256": "754c162f13998c909356e9cf893d35b078ceca31781bca0a1996f7773c1cd263"
+    },
+    {
+      "file": "lecture_testing.md",
+      "sha256": "b523b6d7d7cb70a06c8d6ef96634dcc6b8dabbab3a36aad9639d4960e995ceaa"
+    },
+    {
+      "file": "logging_config.py",
+      "sha256": "52253af13bf1a857089de43418d68f9605d390d9934da3760e2979598450bfcb"
+    },
+    {
+      "file": "main.py",
+      "sha256": "30803c94c1e3990d92aabf7ff61eedb39c31bdad5333f8b3e38064d85b085500"
+    },
+    {
+      "file": "shop.py",
+      "sha256": "1af414dac2881b8394d778393cc7f289d6a3cc690d5e73e71eec83275a4f2fdd"
+    }
+  ],
+  "metrics": {
+    "lexical": {
+      "hitsAt1": 8,
+      "hitsAt5": 14,
+      "mrrAt8": 0.7464
+    },
+    "semantic": {
+      "hitsAt1": 11,
+      "hitsAt5": 14,
+      "mrrAt8": 0.881
+    },
+    "hybrid": {
+      "hitsAt1": 13,
+      "hitsAt5": 14,
+      "mrrAt8": 0.9464
+    }
+  },
+  "results": [
+    {
+      "id": "py01",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 3265,
+      "semanticMs": 1943,
+      "top5": [
+        {
+          "file": "Python_OOP_Textbook.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_behavioral.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_di.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_creational.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_testing.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py02",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 4088,
+      "semanticMs": 1946,
+      "top5": [
+        {
+          "file": "Python_OOP_Textbook.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_testing.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_structural.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_di.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_creational.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py03",
+      "lexicalRank": 2,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 4702,
+      "semanticMs": 1854,
+      "top5": [
+        {
+          "file": "lecture_testing.md",
+          "page": 1
+        },
+        {
+          "file": "Testing_practice_GUIDE.md",
+          "page": 1
+        },
+        {
+          "file": "Testing_practice_README.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_di.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_creational.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py04",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 3199,
+      "semanticMs": 613,
+      "top5": [
+        {
+          "file": "lecture_testing.md",
+          "page": 1
+        },
+        {
+          "file": "Testing_practice_GUIDE.md",
+          "page": 1
+        },
+        {
+          "file": "Python_OOP_Textbook.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_di.md",
+          "page": 1
+        },
+        {
+          "file": "Testing_practice_README.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py05",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 5038,
+      "semanticMs": 1849,
+      "top5": [
+        {
+          "file": "logging_config.py",
+          "page": 1
+        },
+        {
+          "file": "lecture_metrics.md",
+          "page": 1
+        },
+        {
+          "file": "main.py",
+          "page": 1
+        },
+        {
+          "file": "lecture_di.md",
+          "page": 1
+        },
+        {
+          "file": "Testing_practice_GUIDE.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py06",
+      "lexicalRank": 4,
+      "semanticRank": 2,
+      "hybridRank": 1,
+      "lexicalMs": 5059,
+      "semanticMs": 1843,
+      "top5": [
+        {
+          "file": "logging_config.py",
+          "page": 1
+        },
+        {
+          "file": "lecture_testing.md",
+          "page": 1
+        },
+        {
+          "file": "main.py",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_behavioral.md",
+          "page": 1
+        },
+        {
+          "file": "Python_OOP_Textbook.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py07",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 3396,
+      "semanticMs": 599,
+      "top5": [
+        {
+          "file": "lecture_metrics.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_behavioral.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_testing.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_structural.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_di.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py08",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 5588,
+      "semanticMs": 1976,
+      "top5": [
+        {
+          "file": "lecture_metrics.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_testing.md",
+          "page": 1
+        },
+        {
+          "file": "Python_OOP_Textbook.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_behavioral.md",
+          "page": 1
+        },
+        {
+          "file": "Testing_practice_GUIDE.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py09",
+      "lexicalRank": 2,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 3989,
+      "semanticMs": 1836,
+      "top5": [
+        {
+          "file": "lecture_patterns_creational.md",
+          "page": 1
+        },
+        {
+          "file": "Python_OOP_Textbook.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_di.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_testing.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_structural.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py10",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 3607,
+      "semanticMs": 581,
+      "top5": [
+        {
+          "file": "lecture_patterns_structural.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_di.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_creational.md",
+          "page": 1
+        },
+        {
+          "file": "Python_OOP_Textbook.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_behavioral.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py11",
+      "lexicalRank": 2,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 5671,
+      "semanticMs": 1846,
+      "top5": [
+        {
+          "file": "lecture_patterns_behavioral.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_structural.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_creational.md",
+          "page": 1
+        },
+        {
+          "file": "Python_OOP_Textbook.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_di.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py12",
+      "lexicalRank": 2,
+      "semanticRank": 2,
+      "hybridRank": 1,
+      "lexicalMs": 3412,
+      "semanticMs": 758,
+      "top5": [
+        {
+          "file": "lecture_di.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_testing.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_structural.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_creational.md",
+          "page": 1
+        },
+        {
+          "file": "Python_OOP_Textbook.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py13",
+      "lexicalRank": 5,
+      "semanticRank": 3,
+      "hybridRank": 4,
+      "lexicalMs": 3083,
+      "semanticMs": 586,
+      "top5": [
+        {
+          "file": "lecture_testing.md",
+          "page": 1
+        },
+        {
+          "file": "Testing_practice_README.md",
+          "page": 1
+        },
+        {
+          "file": "Python_OOP_Textbook.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_di.md",
+          "page": 1
+        },
+        {
+          "file": "Testing_practice_GUIDE.md",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "py14",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 4213,
+      "semanticMs": 1921,
+      "top5": [
+        {
+          "file": "lecture_di.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_testing.md",
+          "page": 1
+        },
+        {
+          "file": "Python_OOP_Textbook.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_creational.md",
+          "page": 1
+        },
+        {
+          "file": "lecture_patterns_behavioral.md",
+          "page": 1
+        }
+      ]
+    }
+  ]
+}
