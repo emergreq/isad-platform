@@ -188,3 +188,21 @@ form label:has(> input[type=checkbox]), form label:has(> input[type=radio]) {
 .material-view .teaching-tabs button {border:0;border-radius:8px;background:transparent;color:#25436f;}
 .material-view .teaching-tabs button[aria-pressed="true"] {background:#0754ed;color:#fff;}
 .project-filter-panel .link {align-self:end;}
+
+.credit-request-card {background:#fff;border:1px solid #a7c2f6;border-top:5px solid #0754ed;border-radius:18px;padding:clamp(20px,3vw,30px);margin:0 0 24px;box-shadow:0 7px 22px #0f388b13;}
+.credit-request-main {display:flex;justify-content:space-between;align-items:center;gap:20px;}
+.credit-request-main h2 {margin:0 0 8px;color:#102452;font-size:clamp(24px,3vw,30px);}
+.credit-request-main p {margin:0;color:#354d72;max-width:680px;line-height:1.65;}
+.credit-request-symbol {background:#e3efff;color:#0754ed;font-size:32px;border-radius:16px;display:grid;place-items:center;width:65px;height:65px;flex-shrink:0;font-weight:700;}
+.credit-request-steps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;list-style:none;padding:0;margin:22px 0;counter-reset:credit-step;}
+.credit-request-steps li {counter-increment:credit-step;display:flex;flex-direction:column;gap:6px;padding:15px;border:1px solid #d2e0f5;border-radius:12px;background:#f3f7ff;color:#19365e;}
+.credit-request-steps li::before {content:counter(credit-step);background:#0754ed;color:white;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-weight:600;}
+.credit-request-steps strong {font-size:14px;}
+.credit-request-steps span {font-size:12px;line-height:1.55;color:#415674;}
+.credit-request-conditions {border:1px solid #cbdcf3;border-radius:11px;padding:12px 15px;background:#f8fbff;}
+.credit-request-conditions summary {font-weight:600;color:#0649e8;cursor:pointer;min-height:28px;}
+.credit-course-condition {padding:12px 0;border-top:1px solid #d3e0f4;}
+.credit-course-condition p {margin:4px 0;white-space:pre-wrap;color:#415674;}
+.credit-request-note {color:#354d72;margin:14px 0;}
+.credit-request-card .toolbar {margin-bottom:0;}
+@media(max-width:640px){.credit-request-steps{grid-template-columns:1fr;}.credit-request-symbol{width:48px;height:48px;font-size:24px;}}
