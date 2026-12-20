@@ -7,7 +7,7 @@
     "start": "node server/index.js",
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
     "migrate": "node server/migrate.js",
     "seed": "node server/seed.js",
     "test:integration": "RUN_INTEGRATION=1 node --test test/integration.test.js",

@@ -1,0 +1,499 @@
+{
+  "model": "yandex-text-search-v1-256",
+  "subject": "Алгоритмы и структуры данных",
+  "queryExpansion": true,
+  "total": 14,
+  "coverage": {
+    "chunks": 16,
+    "embedded": 16
+  },
+  "corpus": [
+    {
+      "file": "aho_corasick.cpp",
+      "sha256": "b3c3d7c0e5276f3f95122ea676d31474b0f894f9abca567f7092eab1cad190da"
+    },
+    {
+      "file": "binary_heap.cpp",
+      "sha256": "28ffb74e8293e58de7ceb834880a93f66231634b76697f9f48540ea88458573f"
+    },
+    {
+      "file": "binary_search_tree.cpp",
+      "sha256": "91375ba44e1522829c685ecd9133c5423c653d09cf76400674aa03cffc57f99d"
+    },
+    {
+      "file": "implicit_treap.cpp",
+      "sha256": "4507e547d3852fc85ba2809baa157d3e98d5be11efd195b29c29a37174486f46"
+    },
+    {
+      "file": "modular_arithmetic.cpp",
+      "sha256": "cf650ec52b5c6a91fd5929f19ad54fff9833d2e3e18eb3091ae123433605c557"
+    },
+    {
+      "file": "period_prefix_function.py",
+      "sha256": "52ee515ba5763b995f6d51f442cc3f9e2ed5d1029995559b6b59d8dca524ccb0"
+    },
+    {
+      "file": "period_z_function.py",
+      "sha256": "80dd84bd457c7aab11097315715c775b2d806406c33942121ca8d31fc03df079"
+    },
+    {
+      "file": "polynomial_hash.py",
+      "sha256": "7c8bfeca0f4c46527cfc5523bbf2c32b40cd7a4748ce743e8689df23ef53c165"
+    },
+    {
+      "file": "prefix_function.py",
+      "sha256": "d2a45f0b751c169e29c0bdef962934b4fdc67ae4167ec48915f8e6ab65660f15"
+    },
+    {
+      "file": "treap.cpp",
+      "sha256": "9c823c4c70dbc23933ed2b05eda8349e47552cfedbf1d1367e6861b9cfb04c5b"
+    },
+    {
+      "file": "trie.cpp",
+      "sha256": "80b9701940a4040454ccda5342d074a81d997cfd0c90337132d2aa15c7e28cef"
+    },
+    {
+      "file": "z_function.py",
+      "sha256": "0f05f35d9cdae41b47db74dc802d7e80bcce38f8a545ccc4b3db59575fbb0245"
+    }
+  ],
+  "metrics": {
+    "lexical": {
+      "hitsAt1": 11,
+      "hitsAt5": 13,
+      "mrrAt8": 0.8571
+    },
+    "semantic": {
+      "hitsAt1": 12,
+      "hitsAt5": 14,
+      "mrrAt8": 0.9286
+    },
+    "hybrid": {
+      "hitsAt1": 11,
+      "hitsAt5": 14,
+      "mrrAt8": 0.8929
+    }
+  },
+  "results": [
+    {
+      "id": "alg01",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 82,
+      "semanticMs": 1936,
+      "top5": [
+        {
+          "file": "modular_arithmetic.cpp",
+          "page": 1
+        },
+        {
+          "file": "binary_heap.cpp",
+          "page": 1
+        },
+        {
+          "file": "implicit_treap.cpp",
+          "page": 1
+        },
+        {
+          "file": "treap.cpp",
+          "page": 1
+        },
+        {
+          "file": "period_z_function.py",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg02",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 66,
+      "semanticMs": 552,
+      "top5": [
+        {
+          "file": "modular_arithmetic.cpp",
+          "page": 1
+        },
+        {
+          "file": "period_prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "period_z_function.py",
+          "page": 1
+        },
+        {
+          "file": "z_function.py",
+          "page": 1
+        },
+        {
+          "file": "prefix_function.py",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg03",
+      "lexicalRank": 1,
+      "semanticRank": 2,
+      "hybridRank": 1,
+      "lexicalMs": 83,
+      "semanticMs": 536,
+      "top5": [
+        {
+          "file": "modular_arithmetic.cpp",
+          "page": 1
+        },
+        {
+          "file": "period_prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "period_z_function.py",
+          "page": 1
+        },
+        {
+          "file": "polynomial_hash.py",
+          "page": 1
+        },
+        {
+          "file": "prefix_function.py",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg04",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 56,
+      "semanticMs": 543,
+      "top5": [
+        {
+          "file": "polynomial_hash.py",
+          "page": 1
+        },
+        {
+          "file": "period_prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "period_z_function.py",
+          "page": 1
+        },
+        {
+          "file": "prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "z_function.py",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg05",
+      "lexicalRank": null,
+      "semanticRank": 2,
+      "hybridRank": 2,
+      "lexicalMs": 92,
+      "semanticMs": 531,
+      "top5": [
+        {
+          "file": "period_z_function.py",
+          "page": 1
+        },
+        {
+          "file": "z_function.py",
+          "page": 1
+        },
+        {
+          "file": "binary_search_tree.cpp",
+          "page": 1
+        },
+        {
+          "file": "treap.cpp",
+          "page": 1
+        },
+        {
+          "file": "binary_heap.cpp",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg06",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 58,
+      "semanticMs": 533,
+      "top5": [
+        {
+          "file": "period_z_function.py",
+          "page": 1
+        },
+        {
+          "file": "period_prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "z_function.py",
+          "page": 1
+        },
+        {
+          "file": "prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "polynomial_hash.py",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg07",
+      "lexicalRank": 2,
+      "semanticRank": 1,
+      "hybridRank": 2,
+      "lexicalMs": 55,
+      "semanticMs": 541,
+      "top5": [
+        {
+          "file": "period_prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "period_z_function.py",
+          "page": 1
+        },
+        {
+          "file": "z_function.py",
+          "page": 1
+        },
+        {
+          "file": "aho_corasick.cpp",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg08",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 72,
+      "semanticMs": 518,
+      "top5": [
+        {
+          "file": "period_prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "period_z_function.py",
+          "page": 1
+        },
+        {
+          "file": "prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "z_function.py",
+          "page": 1
+        },
+        {
+          "file": "polynomial_hash.py",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg09",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 59,
+      "semanticMs": 601,
+      "top5": [
+        {
+          "file": "trie.cpp",
+          "page": 1
+        },
+        {
+          "file": "aho_corasick.cpp",
+          "page": 1
+        },
+        {
+          "file": "period_prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "period_z_function.py",
+          "page": 1
+        },
+        {
+          "file": "prefix_function.py",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg10",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 62,
+      "semanticMs": 523,
+      "top5": [
+        {
+          "file": "aho_corasick.cpp",
+          "page": 1
+        },
+        {
+          "file": "trie.cpp",
+          "page": 1
+        },
+        {
+          "file": "polynomial_hash.py",
+          "page": 1
+        },
+        {
+          "file": "prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "period_prefix_function.py",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg11",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 61,
+      "semanticMs": 531,
+      "top5": [
+        {
+          "file": "binary_heap.cpp",
+          "page": 1
+        },
+        {
+          "file": "implicit_treap.cpp",
+          "page": 1
+        },
+        {
+          "file": "treap.cpp",
+          "page": 1
+        },
+        {
+          "file": "aho_corasick.cpp",
+          "page": 1
+        },
+        {
+          "file": "binary_search_tree.cpp",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg12",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 65,
+      "semanticMs": 555,
+      "top5": [
+        {
+          "file": "binary_search_tree.cpp",
+          "page": 1
+        },
+        {
+          "file": "implicit_treap.cpp",
+          "page": 1
+        },
+        {
+          "file": "treap.cpp",
+          "page": 1
+        },
+        {
+          "file": "trie.cpp",
+          "page": 1
+        },
+        {
+          "file": "binary_heap.cpp",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg13",
+      "lexicalRank": 2,
+      "semanticRank": 1,
+      "hybridRank": 2,
+      "lexicalMs": 60,
+      "semanticMs": 563,
+      "top5": [
+        {
+          "file": "implicit_treap.cpp",
+          "page": 1
+        },
+        {
+          "file": "treap.cpp",
+          "page": 1
+        },
+        {
+          "file": "binary_search_tree.cpp",
+          "page": 1
+        },
+        {
+          "file": "aho_corasick.cpp",
+          "page": 1
+        },
+        {
+          "file": "polynomial_hash.py",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "alg14",
+      "lexicalRank": 1,
+      "semanticRank": 1,
+      "hybridRank": 1,
+      "lexicalMs": 66,
+      "semanticMs": 530,
+      "top5": [
+        {
+          "file": "implicit_treap.cpp",
+          "page": 1
+        },
+        {
+          "file": "treap.cpp",
+          "page": 1
+        },
+        {
+          "file": "binary_search_tree.cpp",
+          "page": 1
+        },
+        {
+          "file": "prefix_function.py",
+          "page": 1
+        },
+        {
+          "file": "aho_corasick.cpp",
+          "page": 1
+        }
+      ]
+    }
+  ]
+}

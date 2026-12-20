@@ -1,5 +1,6 @@
 import {embedText, embeddingModel, embeddingsEnabled} from './embeddings.js';
 import {queryFocus,headingPriority} from './rag-query-focus.js';
+import {refinePageFragments} from './rag-fragments.js';
 
 const pageKey = row => `${row.portal_file_id}:${row.page}`;
 
@@ -67,6 +68,7 @@ export async function hybridPages(db, query, allowed, lexicalSearch, {embed = em
     lexicalSearch(db,expanded,allowed,30),
     semanticPages(db,expanded,allowed,30,embed).catch(()=>{onFallback();return [];}),
   ]);
-  if (!semantic.length && expanded!==query) return lexicalSearch(db,query,allowed);
-  return fusePages(lexical,semantic,{query});
+  if (!semantic.length) return expanded!==query?lexicalSearch(db,query,allowed):lexical.slice(0,8);
+  const pages=fusePages(lexical,semantic,{query});
+  return refinePageFragments(db,query,pages);
 }

@@ -1,0 +1,662 @@
+[
+  {
+    "id": "alg03",
+    "mode": "model",
+    "elapsedMs": 6942,
+    "expectedFile": "modular_arithmetic.cpp",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "modular_arithmetic.cpp",
+        "page": 1
+      },
+      {
+        "file": "period_prefix_function.py",
+        "page": 1
+      },
+      {
+        "file": "period_z_function.py",
+        "page": 1
+      },
+      {
+        "file": "polynomial_hash.py",
+        "page": 1
+      },
+      {
+        "file": "prefix_function.py",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "alg05",
+    "mode": "model",
+    "elapsedMs": 8251,
+    "expectedFile": "z_function.py",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "period_z_function.py",
+        "page": 1
+      },
+      {
+        "file": "z_function.py",
+        "page": 1
+      },
+      {
+        "file": "binary_search_tree.cpp",
+        "page": 1
+      },
+      {
+        "file": "treap.cpp",
+        "page": 1
+      },
+      {
+        "file": "binary_heap.cpp",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "alg08",
+    "mode": "model",
+    "elapsedMs": 4888,
+    "expectedFile": "period_prefix_function.py",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "period_prefix_function.py",
+        "page": 1
+      },
+      {
+        "file": "period_z_function.py",
+        "page": 1
+      },
+      {
+        "file": "prefix_function.py",
+        "page": 1
+      },
+      {
+        "file": "z_function.py",
+        "page": 1
+      },
+      {
+        "file": "polynomial_hash.py",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "alg10",
+    "mode": "model",
+    "elapsedMs": 8369,
+    "expectedFile": "aho_corasick.cpp",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "aho_corasick.cpp",
+        "page": 1
+      },
+      {
+        "file": "trie.cpp",
+        "page": 1
+      },
+      {
+        "file": "polynomial_hash.py",
+        "page": 1
+      },
+      {
+        "file": "prefix_function.py",
+        "page": 1
+      },
+      {
+        "file": "period_prefix_function.py",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "alg11",
+    "mode": "model",
+    "elapsedMs": 6343,
+    "expectedFile": "binary_heap.cpp",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "binary_heap.cpp",
+        "page": 1
+      },
+      {
+        "file": "implicit_treap.cpp",
+        "page": 1
+      },
+      {
+        "file": "treap.cpp",
+        "page": 1
+      },
+      {
+        "file": "aho_corasick.cpp",
+        "page": 1
+      },
+      {
+        "file": "binary_search_tree.cpp",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "alg12",
+    "mode": "model",
+    "elapsedMs": 5171,
+    "expectedFile": "binary_search_tree.cpp",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "binary_search_tree.cpp",
+        "page": 1
+      },
+      {
+        "file": "implicit_treap.cpp",
+        "page": 1
+      },
+      {
+        "file": "treap.cpp",
+        "page": 1
+      },
+      {
+        "file": "trie.cpp",
+        "page": 1
+      },
+      {
+        "file": "binary_heap.cpp",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "alg13",
+    "mode": "model",
+    "elapsedMs": 6832,
+    "expectedFile": "treap.cpp",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "implicit_treap.cpp",
+        "page": 1
+      },
+      {
+        "file": "treap.cpp",
+        "page": 1
+      },
+      {
+        "file": "binary_search_tree.cpp",
+        "page": 1
+      },
+      {
+        "file": "aho_corasick.cpp",
+        "page": 1
+      },
+      {
+        "file": "polynomial_hash.py",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "alg14",
+    "mode": "model",
+    "elapsedMs": 7852,
+    "expectedFile": "implicit_treap.cpp",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "implicit_treap.cpp",
+        "page": 1
+      },
+      {
+        "file": "treap.cpp",
+        "page": 1
+      },
+      {
+        "file": "binary_search_tree.cpp",
+        "page": 1
+      },
+      {
+        "file": "prefix_function.py",
+        "page": 1
+      },
+      {
+        "file": "aho_corasick.cpp",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "py01",
+    "mode": "model",
+    "elapsedMs": 10819,
+    "expectedFile": "Python_OOP_Textbook.md",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "Python_OOP_Textbook.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_patterns_behavioral.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_di.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_patterns_creational.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_testing.md",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "py02",
+    "mode": "model",
+    "elapsedMs": 13113,
+    "expectedFile": "Python_OOP_Textbook.md",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "Python_OOP_Textbook.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_testing.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_patterns_structural.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_di.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_patterns_creational.md",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "py04",
+    "mode": "model",
+    "elapsedMs": 9890,
+    "expectedFile": "lecture_testing.md",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "lecture_testing.md",
+        "page": 1
+      },
+      {
+        "file": "Testing_practice_GUIDE.md",
+        "page": 1
+      },
+      {
+        "file": "Python_OOP_Textbook.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_di.md",
+        "page": 1
+      },
+      {
+        "file": "Testing_practice_README.md",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "py06",
+    "mode": "model",
+    "elapsedMs": 16098,
+    "expectedFile": "logging_config.py",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "logging_config.py",
+        "page": 1
+      },
+      {
+        "file": "lecture_testing.md",
+        "page": 1
+      },
+      {
+        "file": "main.py",
+        "page": 1
+      },
+      {
+        "file": "lecture_patterns_behavioral.md",
+        "page": 1
+      },
+      {
+        "file": "Python_OOP_Textbook.md",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "py08",
+    "mode": "model",
+    "elapsedMs": 14981,
+    "expectedFile": "lecture_metrics.md",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "lecture_metrics.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_testing.md",
+        "page": 1
+      },
+      {
+        "file": "Python_OOP_Textbook.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_patterns_behavioral.md",
+        "page": 1
+      },
+      {
+        "file": "Testing_practice_GUIDE.md",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "py09",
+    "mode": "model",
+    "elapsedMs": 14835,
+    "expectedFile": "lecture_patterns_creational.md",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "lecture_patterns_creational.md",
+        "page": 1
+      },
+      {
+        "file": "Python_OOP_Textbook.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_di.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_testing.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_patterns_structural.md",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "py12",
+    "mode": "model",
+    "elapsedMs": 11425,
+    "expectedFile": "lecture_di.md",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "lecture_di.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_testing.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_patterns_structural.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_patterns_creational.md",
+        "page": 1
+      },
+      {
+        "file": "Python_OOP_Textbook.md",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "py13",
+    "mode": "model",
+    "elapsedMs": 13175,
+    "expectedFile": "lecture_di.md",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "lecture_testing.md",
+        "page": 1
+      },
+      {
+        "file": "Testing_practice_README.md",
+        "page": 1
+      },
+      {
+        "file": "Python_OOP_Textbook.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_di.md",
+        "page": 1
+      },
+      {
+        "file": "Testing_practice_GUIDE.md",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "extra-alg01",
+    "mode": "search",
+    "elapsedMs": 10502,
+    "expectedFile": "aho_corasick.cpp",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": null,
+    "sources": [
+      {
+        "file": "aho_corasick.cpp",
+        "page": 1
+      },
+      {
+        "file": "prefix_function.py",
+        "page": 1
+      },
+      {
+        "file": "period_prefix_function.py",
+        "page": 1
+      },
+      {
+        "file": "polynomial_hash.py",
+        "page": 1
+      },
+      {
+        "file": "binary_heap.cpp",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "extra-alg02",
+    "mode": "model",
+    "elapsedMs": 4963,
+    "expectedFile": "implicit_treap.cpp",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "implicit_treap.cpp",
+        "page": 1
+      },
+      {
+        "file": "binary_heap.cpp",
+        "page": 1
+      },
+      {
+        "file": "trie.cpp",
+        "page": 1
+      },
+      {
+        "file": "treap.cpp",
+        "page": 1
+      },
+      {
+        "file": "binary_search_tree.cpp",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "extra-py01",
+    "mode": "model",
+    "elapsedMs": 14618,
+    "expectedFile": "lecture_metrics.md",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "lecture_metrics.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_testing.md",
+        "page": 1
+      },
+      {
+        "file": "logging_config.py",
+        "page": 1
+      },
+      {
+        "file": "Testing_practice_GUIDE.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_di.md",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "extra-alg01",
+    "mode": "model",
+    "elapsedMs": 8463,
+    "expectedFile": "aho_corasick.cpp",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "aho_corasick.cpp",
+        "page": 1
+      },
+      {
+        "file": "prefix_function.py",
+        "page": 1
+      },
+      {
+        "file": "period_prefix_function.py",
+        "page": 1
+      },
+      {
+        "file": "polynomial_hash.py",
+        "page": 1
+      },
+      {
+        "file": "binary_heap.cpp",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "extra-py02",
+    "mode": "model",
+    "elapsedMs": 12427,
+    "expectedFile": "lecture_patterns_creational.md",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "lecture_patterns_creational.md",
+        "page": 1
+      },
+      {
+        "file": "Python_OOP_Textbook.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_testing.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_patterns_structural.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_di.md",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "py14",
+    "mode": "model",
+    "elapsedMs": 15204,
+    "expectedFile": "lecture_di.md",
+    "expectedFileInTop5": true,
+    "coreAnswerCorrect": true,
+    "sources": [
+      {
+        "file": "lecture_di.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_testing.md",
+        "page": 1
+      },
+      {
+        "file": "Python_OOP_Textbook.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_patterns_creational.md",
+        "page": 1
+      },
+      {
+        "file": "lecture_patterns_behavioral.md",
+        "page": 1
+      }
+    ]
+  }
+]

@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fusePages,hybridPages,semanticPages,expandSearchQuery} from '../assistant/hybrid-search.js';
+import {refinePageFragments,fragmentTerms} from '../assistant/rag-fragments.js';
 import {normalizeVector} from '../assistant/embeddings.js';
 
 const page=(document,page,id)=>({portal_file_id:document,page,id});
@@ -50,4 +51,25 @@ test('focused SQL queries promote explanatory headings while retaining course ac
  const explanation={...page('b',23,2),content:'CROSS JOIN\nдекартово произведение'};
  assert.equal(fusePages([unrelated,explanation],[unrelated,explanation],{query:question})[0].id,2);
  assert.match(expandSearchQuery('Как не дать записать в таблицу цену меньше нуля?'),/^CHECK/);
+});
+test('single-page source context preserves the selected fragment and adds related chunks',async()=>{
+  const selected={...page('a',1,'42'),content:'first'};
+  const pdf={...page('b',5,'45'),content:'PDF page'};
+  const db={query:async(sql,params)=>{
+    assert.match(sql,/c\.id=ANY\(\$1::bigint\[\]\)/);
+    assert.match(sql,/other\.document_id=c\.document_id/);
+    assert.deepEqual(params[0],['42','45']);
+    assert.ok(params[1].includes('caplog'));
+    return {rows:[
+      {id:'41',selected_id:'42',content:'pytest caplog',chunk_count:'2',ordinal:0},
+      {id:'42',selected_id:'42',content:'first',chunk_count:'2',ordinal:1},
+    ]};
+  }};
+  const [refined,unchanged]=await refinePageFragments(db,'Как перехватить записи журнала?', [selected,pdf]);
+  assert.equal(refined.id,selected.id);
+  assert.deepEqual(refined.context_chunk_ids,['41','42']);
+  assert.match(refined.context,/pytest caplog/);
+  assert.match(refined.context,/first/);
+  assert.deepEqual(unchanged,pdf);
+  assert.ok(fragmentTerms('Как разделить декартово дерево по ключу?').includes('split'));
 });

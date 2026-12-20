@@ -240,6 +240,7 @@ function App() {
   const searchRef = useRef(null);
   const [routeKey,setRouteKey]=useState(location.hash);
   useDeepFocus(data.projects,routeKey);
+  useDeepFocus(data.offerings,routeKey);
   const scheduleDate=useRef(null);scheduleDate.current=data.schedule?.as_of;
   const latestNotification=useRef('');latestNotification.current=String(data.notifications?.[0]?.id||'');
   useEffect(()=>{

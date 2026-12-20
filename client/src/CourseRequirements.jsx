@@ -1,7 +1,8 @@
 import FormDialog from './FormDialog.jsx';
 import {teachingGroupLabel} from './teaching-groups.js';
 import React,{useState} from 'react';
-export const assessmentNames={exam:'Экзамен',credit:'Зачёт',graded_credit:'Зачёт с оценкой'};
+import {assessmentNames} from './course-requirements.js';
+export {assessmentNames};
 export default function CourseRequirements({offering,onClose,onSaved,api}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  async function save(e){e.preventDefault();setBusy(true);setError('');try{const b=Object.fromEntries(new FormData(e.currentTarget));await api(`offerings/${offering.id}/requirements`,{method:'PATCH',body:JSON.stringify(b)});await onSaved();onClose();}catch(e){setError(e.message);}finally{setBusy(false);}}

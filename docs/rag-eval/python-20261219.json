@@ -1,0 +1,16 @@
+[
+ {"id":"py01","file":"Python_OOP_Textbook.md","pages":[1],"query":"Чем classmethod отличается от staticmethod в Python?","expectedAnswer":"classmethod получает класс cls, staticmethod не получает автоматически ни экземпляр, ни класс."},
+ {"id":"py02","file":"Python_OOP_Textbook.md","pages":[1],"query":"Зачем свойство property и как оно помогает соблюдать инварианты объекта?","expectedAnswer":"Позволяет обращаться к вычисляемому атрибуту и при необходимости проверять значение через setter."},
+ {"id":"py03","file":"lecture_testing.md","pages":[1],"query":"Для чего нужны фикстуры pytest и как их передавать тесту?","expectedAnswer":"Фикстуры создают зависимости/подготовку, pytest передаёт их по имени параметра теста; декоратор pytest.fixture."},
+ {"id":"py04","file":"lecture_testing.md","pages":[1],"query":"Как перехватить записи журнала в тестах pytest?","expectedAnswer":"Встроенная фикстура caplog позволяет проверять записанные логи."},
+ {"id":"py05","file":"logging_config.py","pages":[1],"query":"Как добавить request_id в каждую запись лога параллельных запросов?","expectedAnswer":"ContextVar хранит контекст запроса, RequestIdFilter добавляет значение в LogRecord."},
+ {"id":"py06","file":"logging_config.py","pages":[1],"query":"Как настроить ротацию файлов логов и формат JSON в примере магазина?","expectedAnswer":"RotatingFileHandler, maxBytes=1000000, backupCount=3, JsonFormatter."},
+ {"id":"py07","file":"lecture_metrics.md","pages":[1],"query":"Чем Counter отличается от Gauge в Prometheus?","expectedAnswer":"Counter монотонно растёт с возможным сбросом, Gauge отражает текущее значение и может уменьшаться."},
+ {"id":"py08","file":"lecture_metrics.md","pages":[1],"query":"Как получить 95-й перцентиль времени HTTP-запросов по гистограмме Prometheus?","expectedAnswer":"histogram_quantile(0.95, sum by (le)(rate(..._bucket[...])))."},
+ {"id":"py09","file":"lecture_patterns_creational.md","pages":[1],"query":"Чем фабричный метод отличается от абстрактной фабрики?","expectedAnswer":"Factory Method делегирует создание одного типа продукта, Abstract Factory создаёт семейство согласованных объектов."},
+ {"id":"py10","file":"lecture_patterns_structural.md","pages":[1],"query":"Как соединить несовместимые интерфейсы с помощью паттерна Adapter?","expectedAnswer":"Адаптер оборачивает объект и переводит вызовы ожидаемого интерфейса в интерфейс адаптируемого объекта."},
+ {"id":"py11","file":"lecture_patterns_behavioral.md","pages":[1],"query":"Как менять алгоритм поведения объекта без изменения класса с помощью паттерна Strategy?","expectedAnswer":"Вынести алгоритмы в взаимозаменяемые стратегии и делегировать им работу."},
+ {"id":"py12","file":"lecture_di.md","pages":[1],"query":"Что такое composition root и где собирать граф зависимостей?","expectedAnswer":"Единая точка сборки графа зависимостей, обычно на границе приложения/точке входа."},
+ {"id":"py13","file":"lecture_di.md","pages":[1],"query":"Как внедрение зависимостей упрощает тестирование сервиса?","expectedAnswer":"Зависимости передаются извне, можно передать тестовые реализации без подключения реальных ресурсов."},
+ {"id":"py14","file":"lecture_di.md","pages":[1],"query":"Чем dependency injection отличается от service locator?","expectedAnswer":"DI явно получает зависимости снаружи, locator позволяет объекту запрашивать их из реестра, скрывая зависимости."}
+]
