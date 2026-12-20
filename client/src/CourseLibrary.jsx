@@ -10,7 +10,10 @@ export default function CourseLibrary({offerings,allOfferings,staff,onChanged,in
  useEffect(()=>{load();},[]);useEffect(()=>setFilter(initialCourse||''),[initialCourse]);useDeepFocus(items);
  useEffect(()=>{if(!items.some(x=>x.files.some(f=>f.status==='pending')))return;const timer=setTimeout(load,1500);return()=>clearTimeout(timer);},[items]);
  const courses=[...new Set([...allOfferings.map(o=>o.title),...items.map(x=>x.course)])];
- const visibleCourses=filter?[filter]:courses.filter(course=>items.some(x=>x.course===course));
+ const [type,setType]=useState('');
+ const [layout,setLayout]=useState('grid');
+ const filteredItems=items.filter(x=>!type||x.kind===type);
+ const visibleCourses=filter?[filter]:courses.filter(course=>filteredItems.some(x=>x.course===course));
  const open=(item={})=>{setError('');setEditor({...item,mode:item.id?'edit':'add',source:'file'});};
  async function submit(e){e.preventDefault();setBusy(true);setError('');try{const f=new FormData(e.currentTarget),values=Object.fromEntries([...f.entries()].filter(([k])=>!['file','source'].includes(k)));
   if(editor.mode==='edit'){
@@ -62,8 +65,8 @@ export default function CourseLibrary({offerings,allOfferings,staff,onChanged,in
   {editor.mode==='add'&&<label>Материал<select value={editor.source} onChange={e=>setEditor({...editor,source:e.target.value})}><option value="file">Файл</option><option value="link">Ссылка</option></select></label>}
   {editor.mode==='add'&&editor.source==='link'||editor.mode==='edit'&&!editor.files?.length&&!editor.url?.startsWith('/api/files/')&&editor.url?<label>Ссылка<input name="url" type="url" required placeholder="https://…" defaultValue={editor.url||''}/></label>:<label>{editor.mode==='edit'?'Добавить файл (необязательно)':'Файл до 25 МБ'}<input name="file" type="file" required={editor.mode==='add'} accept=".pdf,.docx,.py,.cpp,.js,.sql,.dbml,.yaml,.yml,.txt,.md,.xlsx,.zip,.html"/></label>}
   </div><button className="primary" disabled={busy}>{busy?'Сохраняем…':editor.mode==='edit'?'Сохранить изменения':'Добавить'}</button></form></section>{error&&<p className="error" role="alert">{error}</p>}</FormDialog>}
-  <label className="material-search">Поиск<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или тема"/></label>
-  {visibleCourses.map(course=><section className="subject-section" key={course} aria-label={course}><div className="subject-title"><h2>{course}</h2></div><LessonLibrary items={items.filter(x=>x.course===course)} query={query} staff={staff} offerings={offerings} onToggle={toggle} onRetry={retry} onEdit={open} onHistory={showHistory} onRemoveFile={remove} onAdd={g=>open({offering_id:g.items[0].offering_id,lesson_no:g.lesson})}/></section>)}
+  <div className="material-discovery"><label>Поиск<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название, тема или занятие"/></label><label>Тип материала<select value={type} onChange={e=>setType(e.target.value)}><option value="">Все типы</option><option value="presentation">Презентации</option><option value="manual">Методички</option><option value="practice">Практика</option><option value="reference">Другие материалы</option></select></label><div className="material-view"><span>Вид</span><div className="teaching-tabs"><button aria-pressed={layout==='grid'} onClick={()=>setLayout('grid')}>Карточки</button><button aria-pressed={layout==='list'} onClick={()=>setLayout('list')}>Список</button></div></div></div>
+  {visibleCourses.map(course=><section className={`subject-section material-layout-${layout}`} key={course} aria-label={course}><div className="subject-title"><h2>{course}</h2></div><LessonLibrary items={filteredItems.filter(x=>x.course===course)} query={query} staff={staff} offerings={offerings} onToggle={toggle} onRetry={retry} onEdit={open} onHistory={showHistory} onRemoveFile={remove} onAdd={g=>open({offering_id:g.items[0].offering_id,lesson_no:g.lesson})}/></section>)}
   {!visibleCourses.length&&<p className="empty">Материалы пока не добавлены.</p>}
  </>;
 }

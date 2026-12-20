@@ -114,3 +114,77 @@ form label:has(> input[type=checkbox]), form label:has(> input[type=radio]) {
   color: #9a252c!important;
   font-weight: 600;
 }
+
+.assessment-subject-row {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;}
+.assessment-subject-row > a {font-weight:600;color:#0649e8;text-decoration:none;display:inline-flex;align-items:center;min-height:36px;}
+.assessment-subject-row > a:hover {text-decoration:underline;}
+.assessment-points-subject > summary {justify-content:flex-start;color:#52617a;font-size:12px;padding:6px 0;min-height:32px;}
+.contest-settings {margin-top:18px;}
+.contest-participant {background:#eef4ff;border:1px solid #b9cdec;border-radius:9px;padding:12px;display:grid;gap:4px;}
+.contest-participant small {color:#354d72;}
+
+.profile-avatar-editor {display:flex;align-items:center;gap:22px;flex-wrap:wrap;}
+.profile-avatar-large {display:grid;place-items:center;width:96px;height:96px;border-radius:24px;overflow:hidden;background:linear-gradient(135deg,#0649e8,#08a3c4);color:white;font-size:38px;font-weight:700;flex-shrink:0;}
+.profile-avatar-large img,.avatar img {width:100%;height:100%;object-fit:cover;}
+.avatar {overflow:hidden;}
+.profile-avatar-editor h3 {margin:0 0 8px;}
+.avatar-upload {position:relative;display:inline-flex;align-items:center;min-height:42px;padding:9px 15px;border-radius:10px;background:#e5efff;color:#0649e8;cursor:pointer;overflow:hidden;}
+.avatar-upload input {position:absolute!important;inset:0;opacity:0!important;width:100%;height:100%;margin:0!important;cursor:pointer;}
+.avatar-upload:focus-within {outline:3px solid #0754ed;outline-offset:2px;}
+.profile-avatar-editor small {display:block;margin-top:8px;color:#52617a;}
+.profile-avatar-editor .link {margin-left:14px;}
+.searchable-choices {display:block!important;}
+.searchable-choices .choice-search {display:block;margin:0 0 12px;padding:0;border:0;background:transparent;color:#19365e;cursor:default;}
+.choice-options {display:flex;flex-wrap:wrap;gap:9px;max-height:230px;overflow:auto;padding:3px;}
+.choice-options label[hidden] {display:none!important;}
+.searchable-choices + .searchable-choices {margin-top:18px!important;}
+
+/* Saturated cobalt and turquoise accents with readable white content surfaces. */
+.project-discovery {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;background:linear-gradient(115deg,#082a83,#0754ed 72%,#087dab);color:white;padding:24px;border-radius:18px;margin:0 0 18px;box-shadow:0 7px 20px #123da522;}
+.project-discovery h2 {margin:0 0 5px;color:white;}
+.project-discovery p {margin:0;color:#e3efff;}
+.project-discovery .assistant-action {background:white;border-color:#b8d4ff;}
+.project-filter-panel,.material-discovery {background:#fff;border:1px solid #b5c7e5;border-radius:15px;padding:18px;display:flex;gap:13px;flex-wrap:wrap;align-items:end;margin:0 0 24px;}
+.project-filter-panel label,.material-discovery label {flex:1;min-width:130px;color:#19365e;font-weight:600;}
+.project-filter-panel label:first-child,.material-discovery label:first-child {flex:1.5;min-width:190px;}
+.project-filter-panel input,.project-filter-panel select,.material-discovery input,.material-discovery select {min-height:44px;border-color:var(--form-border);}
+.project-filter-panel .link {min-height:44px;}
+.project-catalog {align-items:start;}
+.project-catalog article.project-card {display:flex;flex-direction:column;gap:8px;overflow:hidden;border-top:4px solid #0754ed;padding:22px;border-radius:17px;box-shadow:0 4px 14px #183c7410;}
+.project-catalog article.project-palette-1 {border-top-color:#0794b0;}
+.project-catalog article.project-palette-2 {border-top-color:#5845c9;}
+.project-card-top {display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.project-symbol {display:grid;place-items:center;min-width:45px;height:45px;border-radius:13px;background:#e2ebff;color:#0845c9;font-size:20px;font-weight:700;}
+.project-palette-1 .project-symbol {background:#dbf5f8;color:#04697d;}
+.project-palette-2 .project-symbol {background:#efebff;color:#4e3eb5;}
+.project-card h3 {font-size:20px;margin:5px 0;}
+.project-card p {margin:0 0 8px;line-height:1.6;}
+.project-card .role {background:#f3f7ff;padding:13px;border:1px solid #d7e2f5;border-radius:12px;margin:0;gap:12px;}
+.project-card .role > div {min-width:0;}
+.project-skill-tags {display:flex;gap:5px;flex-wrap:wrap;margin:8px 0;}
+.project-skill-tags span {background:#e1edff;border-radius:6px;padding:3px 7px;color:#1a4ba0;font-size:11px;font-weight:600;}
+.project-places {display:block;color:#35537c;}
+.project-card .role button {min-height:38px;white-space:normal;}
+.material-discovery {align-items:end;}
+.material-view > span {display:block;color:#19365e;font-weight:600;margin-bottom:7px;}
+.material-view .teaching-tabs {margin:0;}
+.material-view button {min-height:44px;padding:10px 14px;}
+.material-view button[aria-pressed="true"] {background:#0754ed;color:white;}
+.material-layout-list .lesson-library {grid-template-columns:1fr;}
+.subject-section .subject-title {border-bottom:2px solid #c5d8fb;padding:0 0 12px;margin:22px 0 18px;}
+.subject-section .subject-title h2 {margin:0;color:#102452;}
+.subject-section .lesson-bundle {border:1px solid #c5d7f1;border-radius:16px;overflow:hidden;box-shadow:0 4px 15px #183c7409;}
+.subject-section .lesson-bundle-heading {background:linear-gradient(120deg,#e6efff,#f4fbff);border-bottom:1px solid #d0def5;}
+.subject-section .bundle-number {background:#0754ed;color:#fff;font-weight:700;}
+.subject-section .lesson-resource {padding-top:14px;padding-bottom:14px;}
+.subject-section .resource-heading h4 {font-size:15px;color:#173668;}
+.subject-section .file-list > div {background:#f7faff;border-color:#cfddf2;}
+@media(max-width:640px){.project-discovery {padding:18px;}.project-filter-panel,.material-discovery {display:grid;grid-template-columns:1fr;}.project-filter-panel label,.material-discovery label {min-width:0;}.project-card .role {flex-wrap:wrap;}}
+
+.custom-skill-add {margin-top:10px;}
+.custom-skills {margin-top:10px;border-top:1px solid #d6e3f5;padding-top:10px;}
+
+.material-view .teaching-tabs {display:flex;gap:4px;padding:3px;background:#e8effd;border-radius:11px;}
+.material-view .teaching-tabs button {border:0;border-radius:8px;background:transparent;color:#25436f;}
+.material-view .teaching-tabs button[aria-pressed="true"] {background:#0754ed;color:#fff;}
+.project-filter-panel .link {align-self:end;}

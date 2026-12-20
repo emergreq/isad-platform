@@ -120,13 +120,19 @@ export async function mvp(req,res,u){
  if(method==='GET'&&p==='/api/hackathons')return rows('SELECT * FROM hackathons WHERE NOT is_demo OR id=(SELECT min(id) FROM hackathons WHERE is_demo) ORDER BY starts_on NULLS LAST,id DESC');
  if(method==='POST'&&p==='/api/hackathons'){staff(u);const b=await json(req);if(b.starts_on&&b.ends_on&&b.ends_on<b.starts_on)throw fail(400,'Конец раньше начала');return (await rows('INSERT INTO hackathons(title,description,organizer,starts_on,ends_on,source_url,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[text(b.title,200),String(b.description||'').slice(0,4000),String(b.organizer||'').slice(0,200),b.starts_on?day(b.starts_on):null,b.ends_on?day(b.ends_on):null,webUrl(b.source_url),u.id]))[0];}
  if(method==='GET'&&p==='/api/profile'){
-  const profile=(await rows('SELECT * FROM user_profiles WHERE user_id=$1',[u.id]))[0]||{bio:'',resume_file_id:null};
+  const profile=(await rows('SELECT user_id,bio,resume_file_id,subgroup,avatar_data IS NOT NULL AS has_avatar FROM user_profiles WHERE user_id=$1',[u.id]))[0]||{bio:'',resume_file_id:null};
   return {...profile,subgroup:profile.subgroup||1,name:u.name,email:u.email,groups:await rows('SELECT g.* FROM groups g JOIN memberships m ON m.group_id=g.id WHERE m.user_id=$1 AND m.starts_on<=CURRENT_DATE AND (m.ends_on IS NULL OR m.ends_on>=CURRENT_DATE)',[u.id]),skills:await rows('SELECT s.* FROM skills s JOIN user_skills us ON us.skill_id=s.id WHERE us.user_id=$1',[u.id]),skill_options:await rows('SELECT * FROM skills ORDER BY name'),achievements:await rows('SELECT a.*,h.title hackathon FROM achievements a LEFT JOIN hackathons h ON h.id=a.hackathon_id WHERE owner_id=$1 ORDER BY a.id DESC',[u.id])};
  }
  if(method==='PATCH'&&p==='/api/profile'){
-  const b=await json(req);const skillIds=Array.isArray(b.skills)?[...new Set(b.skills.map(number))]:[];if(skillIds.length>50)throw fail(400,'Слишком много навыков');
+  const b=await json(req);const skillIds=Array.isArray(b.skills)?[...new Set(b.skills.map(number))]:[];
+  const customSkills=Array.isArray(b.custom_skills)?[...new Set(b.custom_skills.map(name=>text(name,64).replace(/\s+/g,' ')))]:[];
+  if(skillIds.length+customSkills.length>50)throw fail(400,'Можно выбрать до 50 навыков');
   if(b.resume_file_id&&!(await rows("SELECT 1 FROM stored_files WHERE id=$1 AND owner_id=$2 AND material_id IS NULL AND purpose='personal'",[b.resume_file_id,u.id])).length)throw fail(404,'Резюме недоступно');
-  return transaction(async c=>{if(b.name!==undefined)await c.query('UPDATE users SET name=$2 WHERE id=$1',[u.id,text(b.name,150).replace(/\s+/g,' ')]);await c.query('INSERT INTO user_profiles(user_id,bio,resume_file_id) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET bio=EXCLUDED.bio,resume_file_id=EXCLUDED.resume_file_id',[u.id,String(b.bio||'').slice(0,2000),b.resume_file_id||null]);await c.query('DELETE FROM user_skills WHERE user_id=$1',[u.id]);for(const skill of skillIds)await c.query('INSERT INTO user_skills VALUES($1,$2)',[u.id,skill]);return {ok:true};});
+  return transaction(async c=>{if(b.name!==undefined)await c.query('UPDATE users SET name=$2 WHERE id=$1',[u.id,text(b.name,150).replace(/\s+/g,' ')]);await c.query('INSERT INTO user_profiles(user_id,bio,resume_file_id) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET bio=EXCLUDED.bio,resume_file_id=EXCLUDED.resume_file_id',[u.id,String(b.bio||'').slice(0,2000),b.resume_file_id||null]);for(const name of customSkills){
+   const skill=(await c.query('INSERT INTO skills(name) VALUES($1) ON CONFLICT(lower(name)) DO UPDATE SET name=skills.name RETURNING id',[name])).rows[0];
+   if(!skillIds.includes(skill.id))skillIds.push(skill.id);
+  }
+  await c.query('DELETE FROM user_skills WHERE user_id=$1',[u.id]);for(const skill of skillIds)await c.query('INSERT INTO user_skills VALUES($1,$2)',[u.id,skill]);return {ok:true};});
  }
  if(method==='POST'&&p==='/api/achievements'){
   const b=await json(req);if(!['student','headman'].includes(u.role))throw fail(403,'Доступно студенту');if(!['participation','prize','winner'].includes(b.result))throw fail(400,'Укажите результат');

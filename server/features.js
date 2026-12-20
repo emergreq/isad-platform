@@ -3,6 +3,7 @@ import { activeSchedule } from "./schedule-publications.js";
 import { captureMaterialVersion } from "./material-versions.js";
 import ExcelJS from "exceljs";
 import {instant,notify} from './mvp-utils.js';
+import {assessmentSubmissionFormat,contestUrl} from './contest-submission.js';
 import {moveSession} from './reschedule.js';
 import { pool, transaction } from "./db.js";
 import { hashPassword } from "./security.js";
@@ -512,6 +513,9 @@ export async function features(req, res, u) {
         "INSERT INTO homework_versions(homework_id,snapshot,changed_by) VALUES($1,$2,$3)",
         [h.id, h, u.id],
       );
+      const format=assessmentSubmissionFormat(b.submission_format,'homework');
+      const contestLink=contestUrl(b.contest_url,format);
+      await c.query('UPDATE assessments SET submission_format=$2,contest_url=$3 WHERE homework_id=$1',[h.id,format,contestLink]);
       await notify(c,s.offering_id,'homework:'+h.id,'Новое задание: '+h.title,h.description,'homework',h.id);
       return h;
     });

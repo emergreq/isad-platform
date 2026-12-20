@@ -56,6 +56,28 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await db.query("SELECT count(*)::int n FROM notifications WHERE event_key=$1",['cancel-session:'+session.id])).rows[0].n,1);
    const calendar=(await request('student','calendar?from=2026-11-01&to=2026-11-30')).data;assert.equal(calendar.find(x=>x.source_type==='session').status,'cancelled');assert.equal(calendar.find(x=>x.source_type==='homework').status,'published');
   });
+  await t.test('custom skills are saved case-insensitively and profile avatar is private',async()=>{
+   const profile=(await request('student','profile')).data;
+   const oldSkills=profile.skills.map(s=>s.id);
+   assert.ok(profile.skill_options.some(s=>s.name==='PyTorch'));
+   const body={bio:profile.bio,skills:oldSkills,resume_file_id:profile.resume_file_id,custom_skills:['Test Stack','test stack']};
+   assert.equal((await request('student','profile','PATCH',body)).status,200);
+   const updated=(await request('student','profile')).data;
+   assert.equal(updated.skills.filter(s=>s.name.toLowerCase()==='test stack').length,1);
+   assert.equal((await request('student','profile','PATCH',{...body,custom_skills:[]})).status,200);
+   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
+   const invalid=await fetch(base+'profile/avatar',{method:'PUT',headers:{cookie:cookies.student},body:'not an image'});
+   assert.equal(invalid.status,400);
+   const uploaded=await fetch(base+'profile/avatar',{method:'PUT',headers:{cookie:cookies.student},body:png});
+   assert.equal(uploaded.status,200);
+   assert.equal((await request('student','me')).data.has_avatar,true);
+   const image=await fetch(base+'profile/avatar',{headers:{cookie:cookies.student}});
+   assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/png');
+   assert.deepEqual(Buffer.from(await image.arrayBuffer()),png);
+   assert.equal((await request('other','profile/avatar')).status,404);
+   assert.equal((await request('student','profile/avatar','DELETE')).status,200);
+   assert.equal((await request('student','me')).data.has_avatar,false);
+  });
   await t.test('profile and achievement require personal files even for the owner',async()=>{
    const upload=await fetch(base+'profile/files?filename=resume.pdf',{method:'POST',headers:{cookie:cookies.student},body:'%PDF-1.4'});
    assert.equal(upload.status,200);
@@ -156,6 +178,28 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    const own=(await request('student','assessments')).data.find(x=>x.id===a.id);
    assert.equal(Number(own.result.points),42);assert.equal(own.result.grade,5);assert.ok(own.result.reviewed_at);
    assert.ok(!(await request('other','assessments')).data.some(x=>x.id===a.id));
+  });
+  await t.test('contest submission uses authenticated name and validates participant ID',async()=>{
+   const created=await request('teacher','assessments','POST',{offering_id:1,kind:'test',title:'Contest submission',description:'Solve tasks',due_at:'2099-01-14T12:00:00+03:00',max_points:100,submission_format:'contest',contest_url:'https://example.org/contest'});
+   assert.equal(created.status,200);
+   const id=created.data.id,path='assessments/'+id;
+   assert.equal(created.data.submission_format,'contest');
+   assert.equal((await request('student',path+'/submit','POST',{contest_participant_id:' '})).status,400);
+   assert.equal((await request('other',path+'/submit','POST',{contest_participant_id:'42'})).status,404);
+   const submitted=await request('student',path+'/submit','POST',{contest_participant_id:' 0042 ',contest_participant_name:'Forged'});
+   assert.equal(submitted.status,200);
+   assert.equal(submitted.data.contest_participant_id,'0042');
+   const account=await request('student','me');
+   assert.equal(submitted.data.contest_participant_name,account.data.name);
+   const roster=await request('teacher',path+'/roster');
+   const entry=roster.data.find(r=>r.id===account.data.id);
+   assert.equal(entry.contest_participant_id,'0042');
+   assert.equal((await request('teacher2',path,'PATCH',{submission_format:'standard'})).status,404);
+   assert.equal((await request('teacher',path+'/results','POST',{rows:[{student_id:account.data.id,decision:'accepted',grade:5,points:70,version:submitted.data.version}]})).status,200);
+   assert.equal((await request('student',path+'/submit','POST',{contest_participant_id:'other'})).status,409);
+   const result=(await request('student','assessments')).data.find(a=>a.id===id);
+   assert.equal(result.result.contest_participant_id,'0042');
+   assert.equal(result.event_url,'https://example.org/contest');
   });
   await t.test('schedule displays published class announcements for the right group',async()=>{
    const week=(await request('teacher','schedule')).data;
