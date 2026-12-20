@@ -734,7 +734,7 @@ function App() {
         {page === "projects" && (
           <>
             <ProjectInterests api={api}/>
-            <div className="section-head"><button className="soft" onClick={()=>askAssistant('Подбери мне проект')}>Подобрать проект с помощником</button></div>
+            <div className="section-head"><button className="assistant-action" onClick={()=>askAssistant('Подбери мне проект')}>Подобрать проект с помощником</button></div>
             <div className="section-head">
               <button
                 className="primary"
@@ -868,7 +868,7 @@ function App() {
           />
         )}
 
-        {page==='assistant'&&!assistantOpen&&<button className="primary" onClick={()=>setAssistantOpen(true)}>Открыть помощника</button>}
+        {page==='assistant'&&!assistantOpen&&<button className="assistant-action" onClick={()=>setAssistantOpen(true)}>Открыть помощника</button>}
       </main>
       <FloatingAssistant key={me.id} open={assistantOpen} request={assistantRequest?.owner===me.id?assistantRequest:null} onOpen={()=>setAssistantOpen(true)} onClose={()=>setAssistantOpen(false)} me={me} offerings={data.offerings||[]} call={assistantCall} onAction={(draft)=>{
         if(!staff)return;
