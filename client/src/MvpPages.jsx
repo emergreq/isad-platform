@@ -40,9 +40,22 @@ function CalendarPage({renderWorks,offerings,allOfferings,assessments,staff,onCh
  useEffect(()=>{if(/^\d{4}-\d{2}-\d{2}$/.test(routeDate||'')){try{onWeekChange(weekRange(routeDate).from);}catch{}}},[routeDate]);
  const [items,setItems]=useState([]),[query,setQuery]=useState(''),[editor,setEditor]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [view,setView]=useState(()=>currentRoute().page==='homework'||currentRoute().focus.startsWith('assessment-')?'homework':'session');
+ const [scrollRequest,setScrollRequest]=useState(null);
+ useEffect(()=>{
+  if(!scrollRequest)return;
+  const frame=requestAnimationFrame(()=>{
+   const target=document.getElementById(scrollRequest.target);
+   target?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[scrollRequest]);
+ const scrollTo=target=>setScrollRequest({target});
  const onSubjectChange=value=>{setSubjectFilter(value);setQuery('');};
- const selectView=id=>{setWorkFocus(null);setView(id);setQuery('');};
- const openSubject=value=>{setView('session');onSubjectChange(value);};
+ const selectView=id=>{
+  setWorkFocus(null);setView(id);setQuery('');
+  scrollTo('calendar-section-content');
+ };
+ const openSubject=value=>{setView('session');onSubjectChange(value);scrollTo('calendar-subject-header');};
  const focus=currentRoute().focus;
  const workView=['homework','coursework','test','exam'].includes(view);
  const [workFocus,setWorkFocus]=useState(()=>focus.startsWith('assessment-')?focus:null);
@@ -74,13 +87,15 @@ function CalendarPage({renderWorks,offerings,allOfferings,assessments,staff,onCh
  return <>
 
   <Notice error={editor?.item?null:error}/>
-  {!subjectFilter&&!workFocus&&<><CalendarWeekOverview assessments={assessments} studyWeek={studyWeek} onWeekChange={onWeekChange}/><h2 className="calendar-subject-list-title">Предметы</h2><CalendarSubjects offerings={allOfferings} items={[...assessments,...items]} onSelect={openSubject}/></>}
-  {subjectFilter&&<CalendarSubjectHeader subject={subjectOptions(allOfferings,[...assessments,...items]).find(o=>o.value===subjectFilter)?.label||'Предмет'} onBack={()=>{setWorkFocus(null);onSubjectChange('');}}/>}
+  {!subjectFilter&&!workFocus&&<><CalendarWeekOverview assessments={assessments} studyWeek={studyWeek} onWeekChange={onWeekChange}/><h2 id="calendar-subject-list" className="calendar-subject-list-title calendar-scroll-target">Предметы</h2><CalendarSubjects offerings={allOfferings} items={[...assessments,...items]} onSelect={openSubject}/></>}
+  {subjectFilter&&<CalendarSubjectHeader subject={subjectOptions(allOfferings,[...assessments,...items]).find(o=>o.value===subjectFilter)?.label||'Предмет'} onBack={()=>{setWorkFocus(null);onSubjectChange('');scrollTo('calendar-subject-list');}}/>}
   {(subjectFilter||workFocus)&&<><div className="calendar-tabs teaching-tabs" role="tablist" aria-label="Разделы календаря">{calendarTabs.map(([id,label],index)=><button type="button" role="tab" id={'calendar-tab-'+id} aria-controls={['homework','coursework','test','exam'].includes(id)?'work-results':'calendar-results'} aria-selected={view===id} tabIndex={view===id?0:-1} key={id} onClick={()=>selectView(id)} onKeyDown={e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?calendarTabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+calendarTabs.length)%calendarTabs.length;selectView(calendarTabs[next][0]);document.getElementById('calendar-tab-'+calendarTabs[next][0])?.focus();}}}>{label}</button>)}</div><div className="filters">{!workView&&!permanent&&subjectFilter&&<WeekNavigation value={studyWeek} onChange={onWeekChange}/>}{staff&&subjectFilter&&(!workView||view==='homework')&&<button className="primary" onClick={()=>selectEditor('event')}>+ Событие</button>}</div>
   {!workView&&subjectFilter&&<label className="calendar-search">Поиск<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или тема"/></label>}
   {editorForm}
+  <div id="calendar-section-content" className="calendar-scroll-target">
   {workView&&renderWorks?.(view,items,workFocus,setView,item=>selectEditor('event',item),query,setQuery,subjectFilter,onSubjectChange)}
   {subjectFilter&&<div id="calendar-results" role={workView?undefined:'tabpanel'} aria-labelledby={workView?undefined:'calendar-tab-'+view} className="calendar-list">{visible.length?visible.map(x=><article className={`calendar-item ${x.status==='cancelled'?'cancelled':''}`} key={x.key} id={`${x.source_type}-${x.source_id}`}><div className="calendar-date"><strong>{String(x.date).slice(8,10)}</strong><small>{date(x.date).split(' ').slice(1,2).join(' ')}</small></div><div className="calendar-body"><div className="meta">{x.course}{staff?' · '+teachingGroupLabel(offerings.find(o=>o.id===x.offering_id)||x):''}</div><h3>{x.title}</h3>{(x.starts_at||x.status==='cancelled')&&<p>{x.starts_at?new Date(x.starts_at).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})+' МСК':''}{x.status==='cancelled'?' · Отменено':''}</p>}{x.rescheduled_at&&<div className="reschedule-warning">Перенесено с {date(x.original_starts_at,true)} на {date(x.starts_at,true)} МСК<small>{x.reschedule_reason}</small></div>}{(x.description||x.topics)&&<details className="calendar-details"><summary>Подробнее</summary>{x.description&&<p className="multiline">{x.description}</p>}{x.topics&&<p className="multiline">{x.topics}</p>}</details>}{x.source_type==='session'&&<div className="calendar-session-tasks">{x.tasks?.length?<><b>Задания к занятию</b>{x.tasks.map(a=><a key={a.id} href={'#homework/assessment-'+a.id}>{a.title} →</a>)}</>:<span>Задания пока не добавлены</span>}</div>}{x.cancellation_reason&&<p>Причина отмены: {x.cancellation_reason}</p>}<div className="toolbar">{x.assessment_id&&<a href={`#homework/assessment-${x.assessment_id}`}>Открыть работу →</a>}{x.requirements_url&&<a href={x.requirements_url} target="_blank" rel="noreferrer">Требования к курсовой ↗</a>}{x.kind==='deadline'&&<span className="meta">Срок: {date(x.date)}</span>}{x.url&&<a href={x.url} target="_blank" rel="noreferrer">Открыть ссылку ↗</a>}{x.meeting_url&&!x.cancelled&&<a href={x.meeting_url} target="_blank" rel="noreferrer">Подключиться ↗</a>}{x.recording_url&&<a href={x.recording_url} target="_blank" rel="noreferrer">Запись ↗</a>}{staff&&offerings.some(o=>o.id===x.offering_id)&&(x.source_type==='event'?<button className="link" onClick={()=>selectEditor('event',x)}>Изменить</button>:x.source_type==='session'?<details className="calendar-actions"><summary>Управление</summary><div className="toolbar"><button className="link" onClick={()=>selectEditor('meeting',x)}>Ссылка</button><button className="link" onClick={()=>selectEditor('recording',x)}>Запись</button>{!x.cancelled&&<button className="link" onClick={()=>selectEditor('cancel',x)}>Отменить занятие</button>}</div></details>:null)}</div></div></article> ):workView?null:<p className="empty">{subjectFilter||query?'Событий по выбранным условиям нет':'В этом разделе пока нет событий'}</p>}</div>}
+ </div>
  </>}
  </>;
 }

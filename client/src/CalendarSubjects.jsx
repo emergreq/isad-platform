@@ -13,7 +13,7 @@ export default function CalendarSubjects({offerings=[],items=[],onSelect}){
 }
 
 export function CalendarSubjectHeader({subject,onBack}){
- return <div className="calendar-subject-header">
+ return <div id="calendar-subject-header" className="calendar-subject-header calendar-scroll-target">
   <button className="calendar-back" type="button" onClick={onBack}>← Все предметы</button>
   <h2>{subject}</h2>
  </div>;

@@ -317,3 +317,5 @@ form label:has(> input[type=checkbox]), form label:has(> input[type=radio]) {
 .project-application-detail {display:grid;gap:14px;}
 .project-application-detail .calendar-back {justify-self:start;}
 @media(max-width:540px){.week-day-grid{gap:4px;}.week-day-card{border-radius:8px;}.week-day-card strong{font-size:18px;}.week-day-details .week-summary-work{flex-wrap:wrap;}.project-application-card{flex-wrap:wrap;}}
+
+.calendar-scroll-target {scroll-margin-top:22px;}
