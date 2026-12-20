@@ -269,3 +269,51 @@ form label:has(> input[type=checkbox]), form label:has(> input[type=radio]) {
 .week-work-done {font-size:12px;color:#1d7048;}
 .calendar-subject-list-title {margin:0;}
 @media(max-width:600px){.calendar-week-grid {grid-template-columns:1fr;}.calendar-week-summary {padding:16px;}}
+
+.hackathon-catalog {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}
+.hackathon-preview {display:flex;flex-direction:column;min-width:0;padding:0;overflow:hidden;border:1px solid #c1d4f3;border-radius:18px;text-align:left;background:#fff;color:#102452;box-shadow:0 5px 15px #183c7410;}
+.hackathon-preview:hover {border-color:#0754ed;box-shadow:0 5px 18px #0754ed22;}
+.hackathon-cover {display:block;width:100%;height:180px;object-fit:cover;background:linear-gradient(115deg,#102a83,#087bb8);}
+.hackathon-preview-body {display:grid;gap:9px;padding:20px;width:100%;}
+.hackathon-preview-body > strong {font-size:22px;line-height:1.25;}
+.hackathon-date {color:#1553ad;font-size:13px;font-weight:600;}
+.hackathon-preview-description {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#415674;line-height:1.55;}
+.hackathon-preview-open {font-weight:600;color:#0754ed;margin-top:6px;}
+.hackathon-detail .hackathon-detail-card {padding:0;overflow:hidden;margin-top:15px;border-color:#c1d4f3;border-radius:18px;}
+.hackathon-detail .hackathon-cover {height:clamp(180px,29vw,320px);}
+.hackathon-detail-text {padding:24px;}
+.hackathon-detail-text h2 {margin:8px 0;}
+.hackathon-cover-editor {border-top:1px solid #d5e1f4;padding-top:14px;margin-top:18px;}
+.hackathon-cover-editor label {font-weight:600;color:#19365e;}
+@media(max-width:640px){.hackathon-catalog{grid-template-columns:1fr;}.hackathon-cover{height:160px;}}
+
+.week-day-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:16px 0;}
+.week-day-card {display:grid;justify-items:center;gap:5px;padding:12px 2px 10px;border:1px solid #c4d4f0;border-radius:12px;min-width:0;background:#f6f9ff;color:#19365e;}
+.week-day-card span:first-child{font-weight:600;}
+.week-day-card strong{font-size:22px;line-height:1.2;}
+.week-day-card[aria-pressed=true]{background:#0754ed;border-color:#0754ed;color:white;box-shadow:0 4px 12px #0754ed35;}
+.week-day-card.week-day-today:not([aria-pressed=true]){border-color:#0754ed;}
+.week-day-dot {height:8px;width:8px;border-radius:50%;background:transparent;}
+.week-day-dot.due {background:#d92c43;}
+.week-day-dot.done {background:#23a368;}
+.week-day-card[aria-pressed=true] .week-day-dot.due {background:#ff9bab;}
+.week-day-card[aria-pressed=true] .week-day-dot.done {background:#92e9b9;}
+.week-day-details {border-top:1px solid #cbdcf3;padding-top:14px;}
+.week-day-details h3 {text-transform:capitalize;margin:0 0 10px;}
+.week-day-details .week-summary-work {display:flex;align-items:center;gap:12px;padding:13px 0;}
+.week-day-details .week-summary-work > span:nth-child(2) {flex:1;}
+.week-day-details .week-summary-work b,.week-day-details .week-summary-work small{display:block;}
+.week-work-type {font-size:11px;font-weight:600;color:#164da4;min-width:80px;}
+.week-day-details .week-summary-work:hover {background:#f5f8ff;}
+.debt-assessment-link {display:inline-block;color:#0649e8;font-weight:600;margin:8px 0;}
+.project-application-catalog {display:grid;gap:12px;}
+.project-application-card {width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:18px;border:1px solid #c5d6f1;border-radius:14px;background:#fff;color:#102452;}
+.project-application-card:hover {border-color:#0754ed;background:#f5f8ff;}
+.project-application-card > span:first-child {flex:1;}
+.project-application-card strong,.project-application-card small {display:block;}
+.project-application-card small {color:#52617a;margin-top:4px;}
+.application-status {padding:6px 9px;border-radius:8px;color:#174a9a;background:#e8efff;font-size:12px;font-weight:600;}
+.application-status.accepted{color:#17673e;background:#e3f6eb;}.application-status.rejected{color:#922d38;background:#ffebee;}
+.project-application-detail {display:grid;gap:14px;}
+.project-application-detail .calendar-back {justify-self:start;}
+@media(max-width:540px){.week-day-grid{gap:4px;}.week-day-card{border-radius:8px;}.week-day-card strong{font-size:18px;}.week-day-details .week-summary-work{flex-wrap:wrap;}.project-application-card{flex-wrap:wrap;}}

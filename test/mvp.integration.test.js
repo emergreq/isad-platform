@@ -78,6 +78,23 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await request('student','profile/avatar','DELETE')).status,200);
    assert.equal((await request('student','me')).data.has_avatar,false);
   });
+  await t.test('hackathon covers can be uploaded by their creator and viewed by logged-in students',async()=>{
+   const h=(await request('teacher','hackathons','POST',{title:'Cover test'})).data;
+   const filename='hackathons/'+h.id+'/cover';
+   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
+   const put=who=>fetch(base+filename,{method:'PUT',headers:{cookie:cookies[who]},body:png});
+   assert.equal((await put('student')).status,403);
+   assert.equal((await put('teacher2')).status,404);
+   assert.equal((await put('teacher')).status,200);
+   const studentList=(await request('student','hackathons')).data;
+   assert.equal(studentList.find(x=>x.id===h.id).has_cover,true);
+   assert.equal(studentList.find(x=>x.id===h.id).cover_data,undefined);
+   const cover=await fetch(base+filename,{headers:{cookie:cookies.student}});
+   assert.equal(cover.status,200);
+   assert.deepEqual(Buffer.from(await cover.arrayBuffer()),png);
+   assert.equal((await request('teacher',filename,'DELETE')).status,200);
+   assert.equal((await request('student',filename)).status,404);
+  });
   await t.test('profile and achievement require personal files even for the owner',async()=>{
    const upload=await fetch(base+'profile/files?filename=resume.pdf',{method:'POST',headers:{cookie:cookies.student},body:'%PDF-1.4'});
    assert.equal(upload.status,200);

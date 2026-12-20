@@ -232,6 +232,7 @@ function App() {
   useEffect(()=>{if(!me)return;let active=true;const range=weekRange(studyWeek);setWeeklyOverview(null);api(`study-overview?from=${range.from}&to=${range.to}`).then(value=>{if(active)setWeeklyOverview(value);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[studyWeek,me?.id,data['study-overview']?.as_of]);
   const [subjectFilter,setSubjectFilter]=useState('');
   const [projectQuery,setProjectQuery]=useState('');
+  const [openedApplication,setOpenedApplication]=useState(null);
   const [openedProject,setOpenedProject]=useState(()=>currentRoute().page==='projects'&&/^project-\d+$/.test(currentRoute().focus)?Number(currentRoute().focus.slice(8)):null);
   const [projectRole,setProjectRole]=useState('');
   const [projectStack,setProjectStack]=useState('');
@@ -244,7 +245,7 @@ function App() {
   const askAssistant=question=>{setAssistantOpen(true);setAssistantRequest({id:Date.now()+Math.random(),owner:me.id,question});};
   useEffect(()=>{if(page==='assistant')setAssistantOpen(true);},[page]);
   const [projectApplication,setProjectApplication]=useState(null);
-  useEffect(()=>{if(page!=='projects')setProjectApplication(null);},[page]);
+  useEffect(()=>{if(page!=='projects'){setProjectApplication(null);setOpenedApplication(null);}},[page]);
   const searchRef = useRef(null);
   const [routeKey,setRouteKey]=useState(location.hash);
   useDeepFocus(data.projects,routeKey);
@@ -257,7 +258,7 @@ function App() {
     const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);
     return()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[me?.id]);
-  useEffect(()=>{const changed=()=>{const route=currentRoute();setOpenedProject(route.page==='projects'&&/^project-\d+$/.test(route.focus)?Number(route.focus.slice(8)):null);if(route.subject)setSubjectFilter(route.subject);setPage((menu.some(x=>x[0]===route.page)||['homework','admin','curation','notifications'].includes(route.page))?route.page:'home');setRouteKey(location.hash);setRequirements(null);setEditor(null);setQuery('');if(route.page==='home')api('offerings').then(offerings=>setData(d=>({...d,offerings}))).catch(()=>{});if(route.page==='projects')api('projects').then(projects=>setData(d=>({...d,projects}))).catch(()=>{});if(route.page==='sessions')api('schedule').then(schedule=>setData(d=>({...d,schedule}))).catch(()=>{});};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
+  useEffect(()=>{const changed=()=>{const route=currentRoute();setOpenedApplication(null);setOpenedProject(route.page==='projects'&&/^project-\d+$/.test(route.focus)?Number(route.focus.slice(8)):null);if(route.subject)setSubjectFilter(route.subject);setPage((menu.some(x=>x[0]===route.page)||['homework','admin','curation','notifications'].includes(route.page))?route.page:'home');setRouteKey(location.hash);setRequirements(null);setEditor(null);setQuery('');if(route.page==='home')api('offerings').then(offerings=>setData(d=>({...d,offerings}))).catch(()=>{});if(route.page==='projects')api('projects').then(projects=>setData(d=>({...d,projects}))).catch(()=>{});if(route.page==='sessions')api('schedule').then(schedule=>setData(d=>({...d,schedule}))).catch(()=>{});};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
   useEffect(() => {
     const handleKey = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -856,10 +857,9 @@ function App() {
             </div>
             {!selectedProject&&!visibleProjects.length&&<p className="empty">Подходящих проектов пока нет.</p>}
             <h2>Мои заявки и заявки в мои проекты</h2>
-            <List
-              rows={selectedProject?(data.applications||[]).filter(a=>selectedProject.roles.some(r=>r.id===a.role_id)):data.applications}
-              render={(x) => (
-                <>
+            <div className="project-application-catalog">
+              {((selectedProject?(data.applications||[]).filter(a=>selectedProject.roles.some(r=>r.id===a.role_id)):data.applications)||[]).map(x=>openedApplication===x.id?<article className="project-application-detail" key={x.id}>
+                  <button type="button" className="calendar-back" onClick={()=>setOpenedApplication(null)}>← Все заявки</button>
                   <div>
                     <b>
                       {x.project} · {x.role}
@@ -898,9 +898,13 @@ function App() {
                       </button>
                     </div>
                   )}
-                </>
-              )}
-            />
+                </article>:openedApplication===null?<button type="button" className="project-application-card" key={x.id} onClick={()=>setOpenedApplication(x.id)}>
+                  <span><strong>{x.project} · {x.role}</strong><small>{x.applicant}</small></span>
+                  <span className={'application-status '+x.status}>{({pending:'На рассмотрении',accepted:'Принята',rejected:'Отклонена'})[x.status]}</span>
+                  <span className="calendar-subject-arrow">→</span>
+                </button>:null)}
+            </div>
+            {!(data.applications||[]).length&&<p className="empty">Заявок пока нет.</p>}
           </>
         )}
         {page === "curation" && me.role === 'curator' && <CurationPage data={data.curation} mutate={mutate}/>}

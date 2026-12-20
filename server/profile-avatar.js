@@ -9,6 +9,16 @@ function imageType(bytes){
  throw fail(400,'Выберите PNG, JPEG или WebP');
 }
 
+export async function readProfileImage(req){
+ const parts=[]; let size=0;
+ for await(const chunk of req){
+  size+=chunk.length;
+  if(size>limit)throw fail(413,'Размер изображения должен быть до 2 МБ');
+  parts.push(chunk);
+ }
+ const bytes=Buffer.concat(parts);
+ return {bytes,mime:imageType(bytes)};
+}
 export async function profileAvatar(req,res,user){
  if(req.method==='GET'){
   const {rows:[profile]}=await pool.query('SELECT avatar_data,avatar_mime FROM user_profiles WHERE user_id=$1',[user.id]);
@@ -23,13 +33,7 @@ export async function profileAvatar(req,res,user){
   return {ok:true};
  }
  if(req.method!=='PUT')throw fail(405,'Метод не поддерживается');
- const parts=[]; let size=0;
- for await(const chunk of req){
-  size+=chunk.length;
-  if(size>limit)throw fail(413,'Аватар должен быть до 2 МБ');
-  parts.push(chunk);
- }
- const bytes=Buffer.concat(parts),mime=imageType(bytes);
+ const {bytes,mime}=await readProfileImage(req);
  await pool.query('INSERT INTO user_profiles(user_id,avatar_data,avatar_mime) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET avatar_data=EXCLUDED.avatar_data,avatar_mime=EXCLUDED.avatar_mime',[user.id,bytes,mime]);
  return {ok:true};
 }

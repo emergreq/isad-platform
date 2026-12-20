@@ -2,6 +2,7 @@ import { currentHomeworkAccess, homeworkHistoryAccess } from "./mvp-utils.js";
 import {assistantRouting} from './assistant-routing.js';
 import {assessments} from './assessments.js';
 import {profileAvatar} from './profile-avatar.js';
+import {hackathonCover} from './hackathon-cover.js';
 import {notifyProjectMatches} from './project-interests.js';
 import { mvp } from "./mvp.js";
 import { features, NO_ROUTE } from "./features.js";
@@ -120,6 +121,8 @@ async function main(req, res) {
     return {...u,has_avatar:!!profile?.has_avatar};
   }
   if(p==='/api/profile/avatar')return profileAvatar(req,res,u);
+  const coverPath=p.match(/^\/api\/hackathons\/(\d+)\/cover$/);
+  if(coverPath)return hackathonCover(req,res,u,coverPath[1]);
   const routed = await assistantRouting(req,u);
   if (routed !== undefined) return routed;
   const assessment = await assessments(req,u);
