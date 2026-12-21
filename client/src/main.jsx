@@ -13,6 +13,7 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import {progressReply} from "./student-tools.js";
 import CourseGoal from "./CourseGoal.jsx";
+import StudyProgress from "./StudyProgress.jsx";
 import MvpPages from "./MvpPages.jsx";
 import TodaySchedule from "./TodaySchedule.jsx";
 import Schedule from "./StudySchedule.jsx";
@@ -384,10 +385,8 @@ function App() {
   };
   const courses = [...new Map((data.offerings || []).map(x => [x.title, x])).values()];
   const goalCards = ["student","headman"].includes(me?.role)
-    ? progressReply(courses,data.assessments||[],data.debts||[]).cards : [];
-  const goalTotal=goalCards.reduce((sum,goal)=>sum+goal.progress.total,0);
-  const goalDone=goalCards.reduce((sum,goal)=>sum+goal.progress.value,0);
-  const goalPercent=goalTotal?Math.round(goalDone/goalTotal*100):0;
+    ? progressReply(data.offerings||[],data.assessments||[],data.debts||[]).cards : [];
+
   const railDeadlines = weeklyOverview?.deadlines || [];
   const projects=data.projects||[];
   const selectedProject=projects.find(p=>p.id===openedProject);
@@ -487,18 +486,16 @@ function App() {
             {unreadNotifications > 0 && <span className="notification-badge" aria-hidden="true">{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}
           </button>
         </div>
-        <header>
+        <header className={"portal-page-header"+(["home","calendar","homework","projects"].includes(page)?" portal-page-feature":"")}>
           <div>
-
             <h1>
               {page === "home"
                 ? "Главная"
                 : title}
               <span className="dot">.</span>
             </h1>
-
           </div>
-
+          {["home","calendar","homework","projects"].includes(page)&&<button type="button" className="page-assistant" onClick={()=>setAssistantOpen(true)} aria-label="Открыть помощника"><img src="/assistant-avatar.png" alt=""/><span>Помощник <span aria-hidden="true">→</span></span></button>}
         </header>
         {error && (
           <div className="error alert" role="alert">
@@ -522,10 +519,7 @@ function App() {
 
             <UpcomingSessions sessions={(data.sessions||[]).filter(s=>!s.cancelled&&new Date(s.starts_at)>=new Date()).slice(0,3)} works={data.assessments||[]}/>
             <section className="overview-box weekly-overview" style={{marginTop:18}}><div className="section-head"><h3>Контрольные и сроки</h3><button className="link" onClick={() => navigate("calendar")}>Календарь →</button></div><WeekNavigation value={studyWeek} onChange={setStudyWeek}/>{!weeklyOverview?<p className="empty">Загружаем…</p>:railDeadlines.length?railDeadlines.map(x=><div className="overview-item" key={x.key}><div><b>{x.title}</b><p>{x.course} · {x.date}</p></div><a href={deadlineTarget(x)}>{x.assessment_id?'Задание →':'Открыть →'}</a></div>):<p className="empty">На этой неделе контрольных и сроков нет</p>}</section>
-            {goalTotal>0&&<section className="study-progress-summary">
-              <div className="study-progress-copy"><h2>Учебный прогресс</h2><p><strong>{goalDone} из {goalTotal}</strong> опубликованных работ приняты</p><div className="study-progress-track" role="progressbar" aria-label="Принятые работы" aria-valuemin={0} aria-valuemax={goalTotal} aria-valuenow={goalDone}><span style={{width:goalPercent+'%'}}/></div><a href="#calendar">К заданиям →</a></div>
-              <div className="study-progress-ring" style={{'--progress':goalPercent+'%'}} aria-hidden="true"><span>{goalPercent}%</span></div>
-            </section>}
+            {goalCards.length>0&&<StudyProgress offerings={data.offerings||[]} goals={goalCards}/>}
             <div className="section-head"><div><h2>Мои предметы</h2></div><button className="link" onClick={() => navigate("materials")}>Все материалы <Icon name="arrow" size={15}/></button></div>
             <div className="course-grid">
               {courses.length ? courses.map((course, i) => {

@@ -371,3 +371,81 @@ form label:has(> input[type=checkbox]), form label:has(> input[type=radio]) {
 .study-progress-ring{flex:0 0 108px;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#0861e9 var(--progress),#d1e4f1 0);box-shadow:0 8px 24px #2b79bd15;}
 .study-progress-ring span{width:82%;height:82%;display:grid;place-items:center;border-radius:50%;background:#f1f9ff;color:#0753dd;font-size:25px;font-weight:750;}
 @media(max-width:540px){.study-progress-summary{gap:12px;}.study-progress-ring{flex-basis:78px;}.study-progress-ring span{font-size:19px;}}
+/* Reference-inspired details using the portal's existing typography and palette. */
+.portal-page-header{min-height:76px;margin-bottom:20px;padding:14px 2px;}
+.portal-page-feature{position:relative;isolation:isolate;overflow:hidden;min-height:106px;padding:20px 24px;border-radius:20px;background:linear-gradient(120deg,#fff 12%,#edf5ff 70%,#dbf5fa 100%);border:1px solid #cbdcf4;}
+.portal-page-feature h1{margin:0;}
+.page-assistant{display:flex;align-items:center;flex-shrink:0;gap:12px;padding:0;background:transparent;color:#0649e8;border:0;font:inherit;font-weight:650;cursor:pointer;}
+.page-assistant img{width:76px;height:76px;object-fit:cover;border-radius:18px;box-shadow:0 5px 16px #1248b414;}
+.page-assistant:hover>span{text-decoration:underline;}
+.performance-panel{border:1px solid #c2d5f3;border-radius:21px;padding:clamp(16px,2.6vw,28px);margin:24px 0;background:#fff;box-shadow:0 6px 24px #1c4f9010;}
+.performance-header{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:13px;margin-bottom:22px;}
+.performance-header h2{margin:0 0 5px;}
+.performance-header p{color:#536989;margin:0;font-size:13px;}
+.performance-tabs{display:flex;background:#eef4fc;border:1px solid #d6e2f5;border-radius:11px;padding:4px;gap:4px;}
+.performance-tabs button{border:0;background:transparent;color:#314c73;border-radius:8px;padding:8px 12px;min-height:35px;font:inherit;font-weight:550;cursor:pointer;}
+.performance-tabs button[aria-pressed=true]{background:#0649e8;color:white;box-shadow:0 3px 8px #0649e820;}
+.performance-body{display:grid;grid-template-columns:minmax(180px,.85fr) minmax(0,1.15fr);gap:clamp(12px,2vw,26px);align-items:center;}
+.performance-chart{display:grid;justify-items:center;padding:12px 8px;background:radial-gradient(ellipse at center,#edf7ff 0%,#f7faff 55%,#fff 80%);border-radius:18px;}
+.performance-chart svg{width:min(100%,300px);display:block;overflow:visible;}
+.performance-grid{stroke:#c4d5ec;stroke-width:1;fill:none;}
+.performance-axis{stroke:#d1ddef;stroke-width:1;}
+.performance-axis-label{fill:#254a87;font-size:12px;font-weight:650;}
+.performance-shape{stroke:#0754ed;stroke-width:2.2;stroke-linejoin:round;}
+.performance-ray{stroke:#0754ed;stroke-width:2.5;stroke-linecap:round;}
+.performance-point{fill:#0754ed;stroke:white;stroke-width:1.5;}
+.performance-chart-scale{display:flex;align-items:center;gap:8px;color:#415e88;font-size:11px;}
+.performance-chart-scale span{height:5px;width:85px;border-radius:8px;background:linear-gradient(90deg,#dbe8fa,#0754ed,#0cbad8);}
+.performance-subjects{min-width:0;display:grid;gap:7px;}
+.performance-subject{display:flex;align-items:center;gap:11px;border:1px solid transparent;border-bottom-color:#e3ebf8;padding:10px 8px;border-radius:11px;color:#102452;text-decoration:none;min-width:0;}
+.performance-subject:hover{border-color:#c5d8ff;background:#f2f7ff;}
+.performance-index{display:grid;place-items:center;flex:0 0 32px;height:32px;color:#0754ed;background:#e8f0ff;border-radius:10px;font-size:13px;font-weight:650;}
+.performance-label{display:grid;gap:5px;flex:1;min-width:0;}
+.performance-label strong{font-size:14px;line-height:1.35;overflow-wrap:anywhere;}
+.performance-label small{color:#526889;font-size:12px;}
+.performance-mini-track{height:5px;background:#e0e9f6;border-radius:10px;overflow:hidden;}
+.performance-mini-track>span{height:100%;display:block;border-radius:inherit;background:linear-gradient(90deg,#0754ed,#08b8d4);}
+.performance-value{color:#0754ed;font-size:15px;font-weight:700;white-space:nowrap;}
+.performance-value>span{font-size:18px;margin-left:2px;}
+.performance-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:13px 16px;margin-top:18px;border-radius:14px;background:linear-gradient(100deg,#edf4ff,#e8f7fa);}
+.performance-total{display:flex;align-items:center;gap:12px;flex:1;min-width:190px;}
+.performance-total .study-progress-ring{flex:0 0 66px;}
+.performance-total .study-progress-ring span{font-size:18px;}
+.performance-total strong,.performance-total small{display:block;}
+.performance-total small{color:#526889;margin-top:4px;}
+.performance-footer p{margin:0;max-width:420px;color:#405a7a;font-size:12px;line-height:1.5;}
+/* More compact lesson, calendar and application surfaces. */
+.calendar-week-summary,.today-schedule,.overview-box,.course-card{box-shadow:0 5px 18px #1d4b8710;}
+.calendar-week-summary .week-day-grid{max-width:none;grid-template-columns:repeat(7,minmax(0,65px));gap:7px;}
+.calendar-week-summary .week-day-card{background:#f4f8ff;}
+.calendar-week-summary .week-day-card[aria-pressed=true]{background:#0754ed;color:white;}
+.calendar-week-summary .week-day-details .week-summary-work{border-radius:10px;padding:11px 8px;}
+.calendar-subject-card{box-shadow:0 4px 14px #1e48770c;min-height:74px;}
+.calendar-subject-icon,.bundle-number{box-shadow:inset 0 1px 0 #ffffff80;}
+.project-catalog article.project-card:has(.project-card-preview){border-top:0;}
+.project-card-preview .project-card-top{background:linear-gradient(125deg,#e0ecff,#f3f8ff);border-radius:13px;padding:15px;}
+.project-palette-1 .project-card-preview .project-card-top{background:linear-gradient(125deg,#d9f4f8,#edfaff);}
+.project-palette-2 .project-card-preview .project-card-top{background:linear-gradient(125deg,#e9e8ff,#f0f7ff);}
+.project-card-preview .project-symbol{width:48px;height:48px;color:white;background:linear-gradient(125deg,#0754ed,#13a6de);box-shadow:0 4px 10px #0754ed29;}
+.project-palette-1 .project-card-preview .project-symbol{background:linear-gradient(125deg,#087cba,#13b7d1);}
+.project-palette-2 .project-card-preview .project-symbol{background:linear-gradient(125deg,#5845c9,#4684ed);}
+.student-attendance-list{gap:0;background:white;border:1px solid #d2e1f6;border-radius:16px;overflow:hidden;}
+.student-attendance-row{border:0;border-bottom:1px solid #e1eaf7;border-radius:0;padding:12px 18px;}
+.student-attendance-row:last-child{border-bottom:0;}
+.attendance-status::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;}
+.attendance-status{gap:7px;}
+.attendance-summary{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(110deg,#edf5ff,#e6f8f5);border:1px solid #d1e8e7;border-radius:13px;margin:12px 0 18px;padding:13px 16px;color:#163d66;}
+.attendance-summary strong{color:#146d52;font-size:21px;}
+.attendance-summary small{color:#526889;}
+.floating-assistant-header{background:linear-gradient(100deg,#fff,#e9f5ff);}
+@media(max-width:680px){.performance-body{grid-template-columns:1fr;}.performance-chart svg{width:min(100%,248px);}.performance-footer p{max-width:none;}.portal-page-feature{min-height:82px;padding:14px;}.page-assistant img{width:48px;height:48px;}.page-assistant>span{display:none;}.calendar-week-summary .week-day-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}.performance-label strong{font-size:13px;}}
+.blocked-submission-link{display:inline-block;color:#a33439;font-size:13px;font-weight:600;}
+@media(min-width:801px){
+ .layout{padding:14px;gap:0;}
+ .sidebar{top:14px;height:calc(100svh - 28px);min-height:0;padding-top:22px;border:1px solid #dce6f6;border-radius:19px;box-shadow:0 6px 22px #1c4c8610;}
+ .sidebar nav{margin-top:24px;}
+ .sidebar nav button.active:before{display:none;}
+ .main{padding-top:13px;}
+ .study-rail{top:14px;height:calc(100svh - 28px);border:1px solid #dce6f6;border-radius:19px;box-shadow:0 6px 22px #1c4c860d;}
+ .topbar{padding-bottom:13px;margin-bottom:18px;}
+}

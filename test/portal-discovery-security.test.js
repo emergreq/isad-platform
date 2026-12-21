@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {workLink,repositoryLink} from '../server/submission-links.js';
 import {hackathonDiscoveryQuestion,hackathonDiscoveryReply,contactQuestion,contactReply} from '../client/src/assistant-discovery.js';
+import {submissionUrl} from '../client/src/submission-url.js';
 import {ruleRoute} from '../server/assistant-intent.js';
 
 test('repository evidence supports only GitHub and GitVerse project pages',()=>{
@@ -25,4 +26,12 @@ test('contact question resolves algorithm teacher from portal records',()=>{
  const route=ruleRoute(q,subjects);
  const result=contactReply([{name:'Куренков В. В.',telegram:'test_contact'},{name:'Зимин И. А.',telegram:'other_contact'}],[{course_id:1,teacher_id:1,teacher_name:'Владимир Вячеславович Куренков'},{course_id:2,teacher_id:2,teacher_name:'Зимин Иван Андреевич'}],route.course_id,q);
  assert.equal(result.cards.length,1);assert.equal(result.cards[0].title,'Куренков В. В.');
+});
+
+test('previously saved unsafe links are never rendered as active submission URLs',()=> {
+ for(const link of ['https://raw.githubusercontent.com/team/project/main/file','https://codeload.github.com/team/project/zip/main','https://example.org/file.msix','https://example.org/file.exe%20','https://host.local./file','https://[::1]/file','javascript:alert(1)']){
+  assert.equal(submissionUrl(link),'');assert.throws(()=>workLink(link));
+ }
+ assert.equal(submissionUrl('https://github.com/team/project',true),'https://github.com/team/project');
+ assert.equal(submissionUrl('https://example.org/team/project',true),'');
 });

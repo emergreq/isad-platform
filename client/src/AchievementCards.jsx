@@ -1,3 +1,4 @@
+import SubmissionLink from './SubmissionLink.jsx';
 import React,{useEffect,useState} from 'react';
 import FormDialog from './FormDialog.jsx';
 
@@ -45,7 +46,7 @@ export default function AchievementCards({items=[],hackathons,call,upload,onChan
     <div className="toolbar"><button className="primary" disabled={busy}>{busy?'Сохраняем…':'Сохранить изменения'}</button><button type="button" className="link" onClick={()=>{setEditing(false);setError('');}}>Отмена</button></div>
    </form>:<section className="achievement-detail">
     <h2>{achievement.title}</h2>
-    <dl className="record-fields"><div><dt>Хакатон</dt><dd>{achievement.hackathon||'Без привязки'}</dd></div><div><dt>Результат</dt><dd>{achievementResults[achievement.result]}</dd></div><div className="record-full"><dt>Личный вклад</dt><dd className="multiline">{achievement.contribution}</dd></div><div><dt>GitHub или GitVerse проекта</dt><dd>{achievement.github_url?<a href={achievement.github_url} target="_blank" rel="noreferrer">Открыть проект ↗</a>:'—'}</dd></div><div><dt>Сертификат</dt><dd>{achievement.certificate_file_id?<a href={'/api/files/'+achievement.certificate_file_id} target="_blank" rel="noreferrer">Открыть PDF ↗</a>:'—'}</dd></div></dl>
+    <dl className="record-fields"><div><dt>Хакатон</dt><dd>{achievement.hackathon||'Без привязки'}</dd></div><div><dt>Результат</dt><dd>{achievementResults[achievement.result]}</dd></div><div className="record-full"><dt>Личный вклад</dt><dd className="multiline">{achievement.contribution}</dd></div><div><dt>GitHub или GitVerse проекта</dt><dd>{achievement.github_url?<SubmissionLink value={achievement.github_url} repository>Открыть проект ↗</SubmissionLink>:'—'}</dd></div><div><dt>Сертификат</dt><dd>{achievement.certificate_file_id?<a href={'/api/files/'+achievement.certificate_file_id} target="_blank" rel="noreferrer">Открыть PDF ↗</a>:'—'}</dd></div></dl>
     <button type="button" className="primary" onClick={()=>setEditing(true)}>Редактировать достижение</button>
    </section>}
   </FormDialog>}

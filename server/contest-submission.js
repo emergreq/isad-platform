@@ -1,4 +1,5 @@
-import {fail,webUrl} from './mvp-utils.js';
+import {fail} from './mvp-utils.js';
+import {workLink} from './submission-links.js';
 
 export function assessmentSubmissionFormat(value='standard',kind) {
  if(!['standard','contest'].includes(value) || (value==='contest'&&!['homework','test'].includes(kind))) {
@@ -15,5 +16,5 @@ export function contestParticipantId(value) {
 }
 
 export function contestUrl(value,format) {
- return format==='contest'?webUrl(value):'';
+ return format==='contest'?workLink(value):'';
 }

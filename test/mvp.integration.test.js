@@ -174,6 +174,9 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    const starts_at=new Date(Date.now()+86400000).toISOString(),due_at=new Date(Date.now()+2*86400000).toISOString();
    const s=await request('teacher','sessions','POST',{offering_id:1,title:'Практика',starts_at});assert.equal(s.status,200);
    const task=await request('teacher','homework','POST',{session_id:s.data.id,title:'Построить схему',description:'Условие задания',due_at});assert.equal(task.status,200);
+   const assignment=(await request('student','assessments')).data.find(a=>a.homework_id===task.data.id);
+   assert.ok(assignment);
+   assert.equal((await request('student','assessments/'+assignment.id+'/submit','POST',{url:'https://example.org/malware.exe'})).status,400);
    const notifications=(await request('student','notifications')).data;
    assert.ok(notifications.some(n=>n.event_key==='homework:'+task.data.id&&n.href.startsWith('#calendar/homework-'+task.data.id+'?date=')));
    assert.ok(!(await request('other','notifications')).data.some(n=>n.event_key==='homework:'+task.data.id));
@@ -181,6 +184,7 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.ok((await request('student',`calendar?from=${from}&to=${to}`)).data.some(x=>x.source_type==='homework'&&x.source_id===task.data.id));
   });
   await t.test('external contest is graded for the correct student and persists through deadline week',async()=>{
+   assert.equal((await request('teacher','calendar-events','POST',{offering_id:1,kind:'deadline',title:'Unsafe contest',event_date:'2099-01-14',url:'https://example.org/evil.exe'})).status,400);
    const created=await request('teacher','calendar-events','POST',{offering_id:1,kind:'deadline',title:'External contest regression',event_date:'2099-01-14',url:'https://example.org/contest'});
    assert.equal(created.status,200);
    await db.query("UPDATE calendar_events SET created_at='2099-01-01T12:00:00+03:00' WHERE id=$1",[created.data.id]);
@@ -202,6 +206,7 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.ok(!(await request('other','assessments')).data.some(x=>x.id===a.id));
   });
   await t.test('contest submission uses authenticated name and validates participant ID',async()=>{
+   assert.equal((await request('teacher','assessments','POST',{offering_id:1,kind:'test',title:'Unsafe contest',due_at:'2099-01-14T12:00:00+03:00',submission_format:'contest',contest_url:'https://example.org/archive.zip'})).status,400);
    const created=await request('teacher','assessments','POST',{offering_id:1,kind:'test',title:'Contest submission',description:'Solve tasks',due_at:'2099-01-14T12:00:00+03:00',max_points:100,submission_format:'contest',contest_url:'https://example.org/contest'});
    assert.equal(created.status,200);
    const id=created.data.id,path='assessments/'+id;
