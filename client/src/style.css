@@ -2210,3 +2210,105 @@ footer { color: #52617a; font-size: 9px; }
 }
 .assistant-checkpoints li + li { border-top: 1px solid #e7eef9; }
 .assistant-checkpoints strong { color: #102850; }
+
+/* Assessment controls and card spacing integrated from db-improvements. */
+.assessment-book {
+  font-family: var(--body);
+  font-size: 14px;
+  color: #102452;
+}
+.assessment-history-switch.assessment-access-tabs {
+  gap: 20px;
+  border-bottom: 1px solid #dce4f1;
+  margin-bottom: 16px;
+}
+.assessment-access-tabs button {
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: #52617a;
+  font-size: 14px;
+  font-weight: 500;
+}
+.assessment-access-tabs button[aria-pressed="true"] {
+  border-color: #0649e8;
+  background: transparent;
+  color: #0649e8;
+  font-weight: 600;
+}
+.assessment-controls {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  margin-bottom: 20px;
+  border: 1px solid #dce4f1;
+  border-radius: 14px;
+  background: #fff;
+}
+.assessment-controls .assessment-tabs,
+.assessment-controls .study-week-nav,
+.assessment-controls .assessment-period,
+.assessment-controls .calendar-search {
+  margin: 0;
+}
+.assessment-controls .assessment-tabs [role="tab"] {
+  font-size: 14px;
+  font-weight: 500;
+  padding: 10px 14px;
+  color: #354d72;
+  background: #f4f7fc;
+  border-color: #dce4f1;
+  box-shadow: none;
+}
+.assessment-controls .assessment-tabs [aria-selected="true"] {
+  background: #0649e8;
+  color: #fff;
+  border-color: #0649e8;
+}
+.assessment-controls .calendar-search {
+  color: #52617a;
+  gap: 4px;
+}
+.assessment-book .assessment-list.cards {
+  margin-top: 0;
+  gap: 12px;
+}
+.assessment-book .assessment-list > article {
+  padding: 18px 20px;
+}
+.assessment-book .assessment-list .meta {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #52617a;
+}
+.assessment-book .assessment-list h3 {
+  font: 600 17px/1.45 var(--body);
+  margin: 8px 0;
+}
+.assessment-book .assessment-list p {
+  margin: 6px 0;
+  line-height: 1.55;
+  font-size: 14px;
+  color: #354d72;
+}
+.assessment-book .assessment-list p b {
+  font-weight: 600;
+}
+.assessment-book .assessment-list .toolbar {
+  margin: 14px 0 0;
+}
+.assessment-book .assessment-list .toolbar .primary {
+  font-size: 14px;
+  font-weight: 500;
+}
+.assessment-book .assessment-list .toolbar .link,
+.assessment-book .assessment-category .empty {
+  font-size: 13px;
+}
+.study-week-nav > .week-current {
+  font: 400 12px/1.5 var(--body);
+  color: #52617a;
+}
