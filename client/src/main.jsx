@@ -431,7 +431,7 @@ function App() {
   const title =
     page === "homework" ? "Календарь" : page === "curation" ? "Мои группы" : page === "admin" ? "Управление" : page === "notifications" ? "Уведомления" : menu.find((x) => x[0] === page)?.[1];
   return (
-    <div className="layout">
+    <div className="layout portal-layout">
       <a className="skip-link" href="#main-content">Перейти к содержимому</a>
       <aside className="sidebar">
         <Brand />
@@ -485,17 +485,17 @@ function App() {
             <Icon name="bell" size={21} />
             {unreadNotifications > 0 && <span className="notification-badge" aria-hidden="true">{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}
           </button>
+          <button type="button" className="topbar-profile" onClick={()=>navigate('profile')} aria-label="Открыть мой профиль" title={me.name}><span className="avatar">{me.has_avatar?<img src={'/api/profile/avatar?v='+String(me.avatarVersion||0)} alt=""/>:me.name[0]}</span><span aria-hidden="true">⌄</span></button>
         </div>
         <header className={"portal-page-header"+(["home","calendar","homework","projects"].includes(page)?" portal-page-feature":"")}>
-          <div>
-            <h1>
-              {page === "home"
-                ? "Главная"
-                : title}
-              <span className="dot">.</span>
-            </h1>
+          <div className="portal-page-title">
+            <h1>{page === "home" ? "Главная" : title}<span className="dot">.</span></h1>
+            {page==='home'&&<p className="hero-page-subtitle">{me.name}</p>}
+            {["calendar","homework"].includes(page)&&<p className="hero-page-subtitle">Занятия и сроки</p>}
+            {page==='projects'&&<p className="hero-page-subtitle">Найти команду или создать проект</p>}
+            {["home","calendar","homework","projects"].includes(page)&&<button type="button" className="hero-assistant-link" onClick={()=>setAssistantOpen(true)}><Icon name="sparkle" size={17}/> Помощник <span aria-hidden="true">→</span></button>}
           </div>
-          {["home","calendar","homework","projects"].includes(page)&&<button type="button" className="page-assistant" onClick={()=>setAssistantOpen(true)} aria-label="Открыть помощника"><img src="/assistant-avatar.png" alt=""/><span>Помощник <span aria-hidden="true">→</span></span></button>}
+          {["home","calendar","homework","projects"].includes(page)&&<div className="page-assistant-art" aria-hidden="true"><img src="/assistant-avatar.png" alt=""/></div>}
         </header>
         {error && (
           <div className="error alert" role="alert">
@@ -514,12 +514,18 @@ function App() {
         <MvpPages assessments={data.assessments||[]} renderWorks={(view,eventItems,workFocus,setView,editEvent,workQuery,setWorkQuery,calendarSubject,setCalendarSubject)=> <AssessmentBook queryValue={workQuery} onQueryChange={setWorkQuery} onEditEvent={editEvent} calendarEvents={eventItems} activeView={view} targetFocus={workFocus} onViewChange={setView} studyWeek={studyWeek} onWeekChange={setStudyWeek} allOfferings={data.offerings||[]} subjectFilter={calendarSubject} onSubjectChange={setCalendarSubject} api={api} me={me} offerings={offerings} staff={staff} onChanged={load} courseworks={data.coursework||[]} newHomework={staff&&<button className="primary" onClick={()=>openHomeworkForm({subjectFilter:calendarSubject})}>+ Задание</button>} courseworkHeader={<CourseworkPanel creationOnly items={data.coursework||[]} offerings={offerings} staff={staff} api={api} onChanged={load}/>}/>} onAsk={askAssistant} studyWeek={studyWeek} onWeekChange={setStudyWeek} subjectFilter={subjectFilter} onSubjectChange={chooseSubject} courseworks={data.coursework||[]} key={routeKey} page={page} me={me} offerings={data.offerings || []} onChanged={load} onGroupChanged={async()=>{setMaterialCourse("");setQuery("");const fresh=await api("me");if(fresh.name!==me.name||fresh.has_avatar!==me.has_avatar||fresh.has_avatar)setMe({...fresh,avatarVersion:Date.now()});else await load();}} materialCourse={materialCourse}/>
         {page === "home" && (
           <>
+            <div className={"home-dashboard"+(goalCards.length?" home-dashboard-with-progress":"")}>
+              <div className="home-today-column">
             <TodaySchedule source={data.schedule} me={me} offerings={offerings}/>
             <div className="section-head upcoming-heading"><div><h2>Ближайшие занятия</h2></div><button className="link" onClick={() => navigate("sessions")}>Расписание <Icon name="arrow" size={15}/></button></div>
 
             <UpcomingSessions sessions={(data.sessions||[]).filter(s=>!s.cancelled&&new Date(s.starts_at)>=new Date()).slice(0,3)} works={data.assessments||[]}/>
-            <section className="overview-box weekly-overview" style={{marginTop:18}}><div className="section-head"><h3>Контрольные и сроки</h3><button className="link" onClick={() => navigate("calendar")}>Календарь →</button></div><WeekNavigation value={studyWeek} onChange={setStudyWeek}/>{!weeklyOverview?<p className="empty">Загружаем…</p>:railDeadlines.length?railDeadlines.map(x=><div className="overview-item" key={x.key}><div><b>{x.title}</b><p>{x.course} · {x.date}</p></div><a href={deadlineTarget(x)}>{x.assessment_id?'Задание →':'Открыть →'}</a></div>):<p className="empty">На этой неделе контрольных и сроков нет</p>}</section>
+              </div>
+              <div className="home-progress-column">
             {goalCards.length>0&&<StudyProgress offerings={data.offerings||[]} goals={goalCards}/>}
+            <section className="overview-box weekly-overview"><div className="section-head"><h2>Ближайшие сроки</h2><button className="link" onClick={() => navigate("calendar")}>Календарь →</button></div><WeekNavigation value={studyWeek} onChange={setStudyWeek}/>{!weeklyOverview?<p className="empty">Загружаем…</p>:railDeadlines.length?railDeadlines.map(x=><div className="overview-item" key={x.key}><div><b>{x.title}</b><p>{x.course} · {x.date}</p></div><a href={deadlineTarget(x)}>{x.assessment_id?'Задание →':'Открыть →'}</a></div>):<p className="empty">На этой неделе контрольных и сроков нет</p>}</section>
+              </div>
+            </div>
             <div className="section-head"><div><h2>Мои предметы</h2></div><button className="link" onClick={() => navigate("materials")}>Все материалы <Icon name="arrow" size={15}/></button></div>
             <div className="course-grid">
               {courses.length ? courses.map((course, i) => {
@@ -908,16 +914,7 @@ function App() {
         offerings={offerings.filter(o=>!courseworkDraft.courseId||String(o.course_id)===courseworkDraft.courseId)}
         api={api} onChanged={load} onClose={()=>setCourseworkDraft(null)} draft={courseworkDraft}
       />}
-      <section className="study-rail" aria-label="Дедлайны и быстрые переходы">
-        <div className="rail-heading"><span className="rail-symbol"><Icon name="sparkle" size={21}/></span><div><strong>Ближайшие сроки</strong></div></div>
-        <div className="rail-section-head"><h2>Сроки недели</h2><span>{railDeadlines.length}</span></div>
-        <div className="deadline-list">{railDeadlines.length ? railDeadlines.slice(0, 4).map(x => <button key={x.key} onClick={() => {location.hash=deadlineTarget(x);}}><span className={`deadline-dot ${x.priority === "Срок прошёл" ? "overdue" : ""}`}/><span><small>{x.course}</small><strong>{x.title}</strong><time dateTime={x.date}>{new Date(x.date + "T12:00:00+03:00").toLocaleDateString("ru-RU", {timeZone:"Europe/Moscow",day:"numeric",month:"long"})}{x.all_day ? " · время не указано" : ""}</time></span><Icon name="arrow" size={14}/></button>) : <div className="rail-empty"><Icon name="homework" size={26}/><strong>{weeklyOverview?'На этой неделе сроков нет':'Загружаем…'}</strong></div>}</div>
-        <div className="rail-divider"/>
 
-        <div className="quick-links"><button onClick={() => navigate("materials")}><span className="quick-icon rose"><Icon name="materials"/></span><span>Библиотека</span><Icon name="arrow" size={16}/></button><button onClick={() => navigate("projects")}><span className="quick-icon lilac"><Icon name="projects"/></span><span>Найти команду<small>Учебные проекты и идеи</small></span><Icon name="arrow" size={16}/></button><button onClick={() => navigate("contacts")}><span className="quick-icon mint"><Icon name="contacts"/></span><span>Контакты</span><Icon name="arrow" size={16}/></button></div>
-
-
-      </section>
     </div>
   );
 }
