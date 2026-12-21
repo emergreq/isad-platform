@@ -16,7 +16,9 @@ export default function AssessmentBook({api,me,offerings=[],staff,onChanged,newH
  const query=queryValue??ownQuery;const setQuery=onQueryChange||setOwnQuery;
  const [ownType,setOwnType]=useState('homework');
  const activeType=activeView||ownType;const setActiveType=onViewChange||setOwnType;
- const [archive,setArchive]=useState(false);
+ const [accessView,setAccessView]=useState('current');
+ const archive=accessView==='history';
+ const pointsView=accessView==='points';
 
  const [now,setNow]=useState(Date.now());
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(t);},[]);
@@ -26,9 +28,9 @@ export default function AssessmentBook({api,me,offerings=[],staff,onChanged,newH
  const pointsByOffering=new Map(currentItems.filter(item=>item.offering_points&&matchesSubject(item,subjectFilter,allOfferings)).map(item=>[item.offering_id,item]));
  const focus=activeView?targetFocus||'':location.hash.split('/')[1]?.split('?')[0]||'';
  const handledFocus=useRef('');
- useEffect(()=>{const target=items.find(a=>'assessment-'+a.id===focus);if(target&&handledFocus.current!==focus){handledFocus.current=focus;setArchive(target.access==='history');setActiveType(target.kind);onWeekChange(weekRange(new Date(new Date(target.due_at).getTime()+3*3600000).toISOString().slice(0,10)).from);onSubjectChange(subjectKey(target,allOfferings));setQuery('');}},[focus,items,allOfferings]);
+ useEffect(()=>{const target=items.find(a=>'assessment-'+a.id===focus);if(target&&handledFocus.current!==focus){handledFocus.current=focus;setAccessView(target.access==='history'?'history':'current');setActiveType(target.kind);onWeekChange(weekRange(new Date(new Date(target.due_at).getTime()+3*3600000).toISOString().slice(0,10)).from);onSubjectChange(subjectKey(target,allOfferings));setQuery('');}},[focus,items,allOfferings]);
  const scopedOfferings=offerings.filter(o=>matchesSubject({offering_id:o.id,course:o.course||o.title},subjectFilter,allOfferings));
- useDeepFocus(items,subjectFilter+query+activeType+studyWeek+archive);
+ useDeepFocus(items,subjectFilter+query+activeType+studyWeek+accessView);
  useEffect(()=>{if(targetFocus&&items.some(a=>'assessment-'+a.id===targetFocus))document.getElementById(targetFocus)?.scrollIntoView({block:'center',behavior:'smooth'});},[targetFocus,items,activeType,studyWeek,subjectFilter]);
  const load=()=>api('assessments').then(setItems).catch(e=>setError(e.message));
  useEffect(()=>{load();},[api]);
@@ -42,10 +44,11 @@ export default function AssessmentBook({api,me,offerings=[],staff,onChanged,newH
   else {const changed=rows.filter(r=>r.changed);if(!changed.length)throw Error('Выберите решение для студента');await api(`assessments/${a.id}/results`,{method:'POST',body:JSON.stringify({rows:changed.map(r=>({student_id:r.student_id,decision:r.decision,points:r.points,grade:r.grade,feedback:r.feedback,version:r.version||0}))})});}
   setEditor(null);await load();await onChanged?.();
  }catch(e){setError(e.message);}finally{setBusy(false);}}
- return <section className="assessment-book">
+ return <section className="assessment-book" data-assessment-view={staff?"current":accessView}>
  {!staff && <div className="assessment-history-switch assessment-access-tabs" aria-label="Доступ к работам">
-  <button type="button" aria-pressed={!archive} onClick={() => setArchive(false)}>Текущие</button>
-  <button type="button" aria-pressed={archive} onClick={() => setArchive(true)}>История после перевода</button>
+  <button type="button" aria-pressed={accessView==='current'} onClick={() => setAccessView('current')}>Текущие</button>
+  <button type="button" aria-pressed={archive} onClick={() => setAccessView('history')}>История после перевода</button>
+  <button type="button" aria-pressed={pointsView} onClick={()=>setAccessView('points')}>Баллы</button>
  </div>}
  {!editor&&error&&<p className="error" role="alert">{error}</p>}
  {!subjectFilter?<div id="work-results" role="tabpanel" aria-labelledby={(activeView?'calendar-tab-':'work-tab-')+activeType}><p className="empty">Открываем предмет…</p></div>:<>
@@ -68,8 +71,7 @@ export default function AssessmentBook({api,me,offerings=[],staff,onChanged,newH
    </article>)}
   </div>
   {!historicalItems.some(a=>matchesSubject(a,subjectFilter,allOfferings)) && <p className="empty">В истории пока нет заданий</p>}
- </section> : <>
- {!staff && pointsByOffering.size > 0 && <section className="assessment-points" aria-label="Баллы по предметам">
+ </section> : pointsView && !staff ? <section id="work-results" className="assessment-points" aria-label="Баллы по предметам">
   <h3>Баллы за проверенные работы</h3>
   <ul>
    {[...pointsByOffering.values()].map(item => <li key={item.offering_id}>
@@ -79,7 +81,7 @@ export default function AssessmentBook({api,me,offerings=[],staff,onChanged,newH
     <details className="assessment-points-subject"><summary>Проверенные работы</summary>
      <ul className="assessment-points-works">
       {currentItems.filter(a=>a.offering_id===item.offering_id&&a.result?.reviewed_at).map(a=><li key={a.id}>
-       <a href={'#homework/assessment-'+a.id}><small>{kinds[a.kind]}</small>{a.title}</a>
+       <a href={'#homework/assessment-'+a.id} onClick={()=>setAccessView('current')}><small>{kinds[a.kind]}</small>{a.title}</a>
        <strong>{a.result.points==null?'—':Number(a.result.points)+' / '+Number(a.max_points)+' баллов'}{a.result.grade!=null&&<small>Оценка {a.result.grade}</small>}</strong>
       </li>)}
       {!currentItems.some(a=>a.offering_id===item.offering_id&&a.result?.reviewed_at)&&<li className="meta">Проверенных работ пока нет</li>}
@@ -87,7 +89,8 @@ export default function AssessmentBook({api,me,offerings=[],staff,onChanged,newH
     </details>
    </li>)}
   </ul>
- </section>}
+  {!pointsByOffering.size&&<p className="empty">Проверенных работ пока нет.</p>}
+ </section> : <>
  <div className="assessment-controls">
  {!activeView&&<div className="teaching-tabs assessment-tabs" role="tablist" aria-label="Тип работы">{workTabs.map(([kind,label],index)=><button type="button" role="tab" key={kind} id={'work-tab-'+kind} aria-controls="work-results" aria-selected={activeType===kind} tabIndex={activeType===kind?0:-1} onClick={()=>setActiveType(kind)} onKeyDown={e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?workTabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+workTabs.length)%workTabs.length;setActiveType(workTabs[next][0]);document.getElementById('work-tab-'+workTabs[next][0])?.focus();}}}>{label}</button>)}</div>}
  {!['coursework','exam'].includes(activeType)&&<div className="assessment-period">

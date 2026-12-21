@@ -551,3 +551,10 @@ form label:has(> input[type=checkbox]), form label:has(> input[type=radio]) {
  .portal-layout .calendar-week-summary .week-day-grid{grid-template-columns:repeat(7,minmax(0,1fr));}
  .portal-layout .project-card-preview .project-card-top{min-height:86px;}
 }
+#calendar-section-content:has(.assessment-book[data-assessment-view="points"]) > #calendar-results{display:none;}
+.project-section-tabs{display:flex;gap:9px;margin:0 0 20px;}
+.project-section-tabs button{min-height:44px;border:1px solid #c5d7f5;border-radius:11px;background:#e8efff;color:#0845c9;padding:10px 19px;font-weight:600;}
+.project-section-tabs button[aria-pressed=true]{background:#0754ed;color:white;border-color:#0754ed;}
+.project-applications-section{background:#fff;border:1px solid #d2e0f4;border-radius:18px;padding:clamp(16px,3vw,24px);}
+.project-applications-section h2{margin:0 0 18px;}
+.project-applications-section .record-heading h2{margin:0;}

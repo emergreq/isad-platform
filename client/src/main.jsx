@@ -234,6 +234,7 @@ function App() {
   const [subjectFilter,setSubjectFilter]=useState('');
   const [projectQuery,setProjectQuery]=useState('');
   const [openedApplication,setOpenedApplication]=useState(null);
+  const projectApplicationsView=page==="projects"&&currentRoute().focus==="applications";
   const [openedProject,setOpenedProject]=useState(()=>currentRoute().page==='projects'&&/^project-\d+$/.test(currentRoute().focus)?Number(currentRoute().focus.slice(8)):null);
   const [projectRole,setProjectRole]=useState('');
   const [projectStack,setProjectStack]=useState('');
@@ -752,7 +753,11 @@ function App() {
         )}
         {page === "projects" && (
           <>
-            {!openedApplication&&<>
+            <div className="teaching-tabs project-section-tabs" aria-label="Разделы проектов">
+              <button type="button" aria-pressed={!projectApplicationsView} onClick={()=>{setOpenedApplication(null);setOpenedProject(null);location.hash='projects';}}>Проекты</button>
+              <button type="button" aria-pressed={projectApplicationsView} onClick={()=>{setOpenedApplication(null);setOpenedProject(null);location.hash='projects/applications';}}>Заявки</button>
+            </div>
+            {!projectApplicationsView&&<>
             {!selectedProject&&<><ProjectInterests api={api}/>
             <div className="project-discovery">
               <h2>Найти команду</h2>
@@ -852,9 +857,10 @@ function App() {
             </div>
             {!selectedProject&&!visibleProjects.length&&<p className="empty">Подходящих проектов пока нет.</p>}
             </>}
+            {projectApplicationsView&&<section className="project-applications-section">
             <h2>{openedApplication?'Заявка в проект':'Мои заявки и заявки в мои проекты'}</h2>
             <div className="project-application-catalog">
-              {((selectedProject?(data.applications||[]).filter(a=>selectedProject.roles.some(r=>r.id===a.role_id)):data.applications)||[]).map(x=>openedApplication===x.id?<article className="project-application-detail" key={x.id}>
+              {(data.applications||[]).map(x=>openedApplication===x.id?<article className="project-application-detail" key={x.id}>
                   <button type="button" className="calendar-back" onClick={()=>setOpenedApplication(null)}>← Все заявки</button>
                   <div className="record-heading"><h2>{x.project}</h2><span className={'application-status '+x.status}>{({pending:'На рассмотрении',accepted:'Принята',rejected:'Отклонена'})[x.status]}</span></div>
                   <dl className="record-fields">
@@ -889,6 +895,7 @@ function App() {
                 </button>:null)}
             </div>
             {!(data.applications||[]).length&&<p className="empty">Заявок пока нет.</p>}
+            </section>}
           </>
         )}
         {page === "curation" && me.role === 'curator' && <CurationPage data={data.curation} mutate={mutate}/>}
