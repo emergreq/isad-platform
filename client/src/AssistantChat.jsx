@@ -1,3 +1,4 @@
+import {studyPlanQuestion,studyPlanRange,studyPlanReply} from './study-plan.js';
 import {debtMeetingQuestion,debtMeetingReply} from './debt-meeting-assistant.js';
 import {ruleRoute} from '../../server/assistant-intent.js';
 import {chatSuggestions} from './chat-suggestions.js';
@@ -23,6 +24,16 @@ export default function AssistantChat({call,me,offerings=[],onAction,request,onC
  async function send(e,prompt){e?.preventDefault();const q=String(prompt??question).trim();if(!q||busy)return;setQuestion('');setError('');setBusy(true);setMessages(ms=>[...ms,{role:'user',text:q}]);
  try{
   const asksRequirements=requirementsQuestion(q);
+  if(['student','headman'].includes(me.role)&&studyPlanQuestion(q,context.current)){
+   const route=ruleRoute(q,subjects,course||null,context.current);
+   const range=studyPlanRange(q);
+   const followup=/^(?:а\s+)?(?:сегодня|завтра|на эту неделю|на следующую неделю|что потом|что дальше)(?:\s*[?!.])?$/i.test(q);
+   const courseId=route.course_id||(!course&&followup&&context.current.intent==='study-plan'?context.current.course_id:null);
+   context.current={intent:'study-plan',course_id:courseId};
+   const [works,debts,registrations,calendar,schedule]=await Promise.all([call('assessments'),call('debts'),call('registrations'),call('calendar?from='+range.from+'&to='+range.to),call('schedule')]);
+   const reply=studyPlanReply(range,{works,debts,registrations,calendar,schedule,offerings,courseId});
+   setMessages(ms=>[...ms,{role:'assistant',...reply}]);return;
+  }
   if(['student','headman'].includes(me.role)&&debtMeetingQuestion(q,context.current)){
    const route=ruleRoute(q,subjects,course||null,context.current);
    const selected=route.course_id||(!course&&context.current.intent==='debt-meetings'?context.current.course_id:null);
