@@ -753,7 +753,7 @@ function App() {
         )}
         {page === "projects" && (
           <>
-            <div className="teaching-tabs project-section-tabs" aria-label="Разделы проектов">
+            <div className="assessment-history-switch assessment-access-tabs project-section-tabs" aria-label="Разделы проектов">
               <button type="button" aria-pressed={!projectApplicationsView} onClick={()=>{setOpenedApplication(null);setOpenedProject(null);location.hash='projects';}}>Проекты</button>
               <button type="button" aria-pressed={projectApplicationsView} onClick={()=>{setOpenedApplication(null);setOpenedProject(null);location.hash='projects/applications';}}>Заявки</button>
             </div>
@@ -794,12 +794,12 @@ function App() {
               {(selectedProject?[selectedProject]:visibleProjects).map((x,i) => (
                 <article className={`project-card project-palette-${i%3}`} key={x.id} id={`project-${x.id}`}>
                   {!selectedProject?<button type="button" className="project-card-preview" onClick={()=>{setOpenedProject(x.id);location.hash='projects/project-'+x.id;}}>
-                    <span className="project-card-top"><span className="project-symbol">{x.title?.[0]?.toLocaleUpperCase('ru')}</span><span className="meta">{x.owner}</span><span className="calendar-subject-arrow" aria-hidden="true">→</span></span>
+                    <span className="project-card-top"><span className="meta">{x.owner}</span><span className="calendar-subject-arrow" aria-hidden="true">→</span></span>
                     <strong>{x.title}</strong>
                     <span className="project-preview-description">{x.description}</span>
                     <span className="project-skill-tags">{[...new Set(x.roles.map(r=>r.title))].slice(0,4).map(role=><span key={role}>{role}</span>)}</span>
                   </button>:<>
-                  <div className="project-card-top"><span className="project-symbol">{x.title?.[0]?.toLocaleUpperCase('ru')}</span><span className="meta">{x.owner}</span></div>
+                  <div className="project-card-top"><span className="meta">{x.owner}</span></div>
                   <h2>{x.title}</h2>
                   <p className="multiline">{x.description}</p>
                   {x.roles.map((r) => {

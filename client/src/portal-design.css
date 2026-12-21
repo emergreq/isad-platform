@@ -558,3 +558,16 @@ form label:has(> input[type=checkbox]), form label:has(> input[type=radio]) {
 .project-applications-section{background:#fff;border:1px solid #d2e0f4;border-radius:18px;padding:clamp(16px,3vw,24px);}
 .project-applications-section h2{margin:0 0 18px;}
 .project-applications-section .record-heading h2{margin:0;}
+.portal-layout .assessment-access-tabs{display:flex;flex-wrap:wrap;gap:24px;border-bottom:1px solid #dce4f1;background:transparent;padding:0;margin:0 0 20px;border-radius:0;}
+.portal-layout .assessment-access-tabs button{min-height:44px;padding:10px 0;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#40597e;font-size:15px;font-weight:500;box-shadow:none;}
+.portal-layout .assessment-access-tabs button[aria-pressed=true],.portal-layout .assessment-access-tabs button[aria-selected=true]{color:#0649e8;background:transparent;border-bottom-color:#0649e8;box-shadow:none;font-weight:650;}
+.debt-subject-section,.achievement-section{background:#fff;border:1px solid #d2e0f4;border-radius:18px;padding:clamp(16px,3vw,24px);margin-bottom:24px;}
+.debt-subject-section .retake-days{margin-top:0;}
+.debt-subject-section .retake-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px;margin-top:0;}
+.debt-subject-section .retake-cards>article{border:1px solid #cddcf3;background:#f8faff;padding:16px;border-radius:14px;}
+.debt-subject-section .retake-cards h3{font-size:17px;margin:9px 0;}
+.debt-subject-section .retake-cards article>p{margin:5px 0;}
+.debt-subject-section .retake-cards .meta{letter-spacing:0;}
+.achievement-section>h2{margin-top:0;}
+.portal-layout .project-card-preview .project-card-top{min-height:82px;gap:12px;}
+.portal-layout .project-card-preview .project-card-top .meta{font-size:13px;font-weight:650;letter-spacing:.02em;}
