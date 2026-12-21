@@ -1,4 +1,6 @@
+import {ruleRoute} from '../../server/assistant-intent.js';
 import {chatSuggestions} from './chat-suggestions.js';
+import {hackathonDiscoveryQuestion,hackathonDiscoveryReply,contactQuestion,contactReply} from './assistant-discovery.js';
 import {projectQuestion,projectReply,attendanceQuestion,attendanceReply,teacherAttendanceReply} from './assistant-portal-tools.js';
 import {writingQuestion,hackathonQuestion,profileDraft,achievementReply,creditReviewReply} from './achievement-assistant.js';
 import ChatAnswer from './ChatAnswer.jsx';
@@ -19,6 +21,17 @@ export default function AssistantChat({call,me,offerings=[],onAction,request}){
  async function send(e,prompt){e?.preventDefault();const q=String(prompt??question).trim();if(!q||busy)return;setQuestion('');setError('');setBusy(true);setMessages(ms=>[...ms,{role:'user',text:q}]);
  try{
   const asksRequirements=requirementsQuestion(q);
+  if(hackathonDiscoveryQuestion(q,context.current)){
+   context.current={intent:'hackathon-discovery'};
+   const reply=hackathonDiscoveryReply(await call('hackathons'));
+   setMessages(ms=>[...ms,{role:'assistant',...reply}]);return;
+  }
+  if(contactQuestion(q)){
+   const route=ruleRoute(q,subjects,course||null,context.current);
+   const reply=contactReply(await call('contacts'),await call('offerings'),route.course_id,q);
+   context.current={intent:'contacts',course_id:route.course_id};
+   setMessages(ms=>[...ms,{role:'assistant',...reply}]);return;
+  }
   if(!asksRequirements&&(projectQuestion(q)||context.current.intent==='projects'&&/^(?:а |а если |по |на |хочу )/i.test(q)&&!attendanceQuestion(q)&&!hackathonQuestion(q)&&!writingQuestion(q))){
    context.current={intent:'projects'};
    const result=await call('assistant/projects',{query:q});

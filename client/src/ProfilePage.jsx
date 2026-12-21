@@ -1,5 +1,6 @@
 import ProjectInterests from './ProjectInterests.jsx';
 import ProfileAvatar from './ProfileAvatar.jsx';
+import AchievementCards from './AchievementCards.jsx';
 import SearchableChoices from './SearchableChoices.jsx';
 import {teachingGroupLabel} from './teaching-groups.js';
 import React,{useEffect,useState} from 'react';
@@ -61,7 +62,7 @@ export default function ProfilePage({me,offerings,onChanged,call,upload,coursewo
    {requirements&&<CourseRequirements offering={requirements} api={settingsApi} onClose={()=>setRequirements(null)} onSaved={onChanged}/>}
    <section className="form-panel"><div className="section-head"><h3>О себе и навыки</h3>{onAsk&&<button className="assistant-action" onClick={()=>onAsk('Помоги написать о себе')}>Составить с помощником</button>}</div><form onSubmit={saveBio}><div className="form-grid"><label>ФИО<input name="name" defaultValue={profile.name||me.name} required maxLength={150}/></label><label>Резюме PDF (доступно владельцу)<input type="file" name="resume" accept=".pdf"/>{profile.resume_file_id&&<a href={'/api/files/'+profile.resume_file_id} target="_blank" rel="noreferrer">Текущее резюме ↗</a>}</label><label className="form-span">Краткое описание<textarea name="bio" defaultValue={profile.bio}/></label><SearchableChoices key={profile.skills.map(s=>s.id).sort().join(",")+"-"+profile.skill_options.length} legend="Навыки и технологии" name="skills" options={profile.skill_options} selected={profile.skills.map(s=>s.id)} valueKey="id" labelKey="name" allowCustom/></div><button className="primary" disabled={busy}>{busy?'Сохраняем…':'Сохранить профиль'}</button></form></section>
    <ProjectInterests api={(path,options)=>options?call(path,JSON.parse(options.body),options.method):call(path)}/>
-   {student&&<><h3>Мои достижения</h3><div className="cards">{profile.achievements.map(a=><article key={a.id}><div className="meta">Добавлено пользователем · {{participation:'Участие',prize:'Призовое место',winner:'Победа'}[a.result]}</div><h3>{a.title}</h3><p>{a.contribution}</p>{a.github_url&&<a href={a.github_url} target="_blank" rel="noreferrer">GitHub ↗</a>}</article>)}</div>{!profile.achievements.length&&<p className="empty">Добавьте достижение в разделе «Хакатоны и зачёты».</p>}</>}
+   {student&&<><h3>Мои достижения</h3><AchievementCards items={profile.achievements} call={call} upload={upload} onChanged={async()=>{await load();await onChanged();}}/>{!profile.achievements.length&&<p className="empty">Добавьте достижение в разделе «Хакатоны и зачёты».</p>}</>}
   </>}
  </>;
 }

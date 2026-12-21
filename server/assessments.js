@@ -1,6 +1,7 @@
 import {pool,transaction} from './db.js';
+import {workLink} from './submission-links.js';
 import {assessmentSubmissionFormat,contestParticipantId,contestUrl} from './contest-submission.js';
-import {fail,number,text,json,instant,webUrl,offering,readAccess,notify,homeworkHistoryAccess} from './mvp-utils.js';
+import {fail,number,text,json,instant,offering,readAccess,notify,homeworkHistoryAccess} from './mvp-utils.js';
 const student=u=>['student','headman'].includes(u.role);
 const visible="(a.event_id IS NULL OR EXISTS(SELECT 1 FROM calendar_events e WHERE e.id=a.event_id AND e.status='published'))";
 async function getAssessment(u,id,write=false,c=pool){
@@ -102,7 +103,7 @@ export async function assessments(req,u){
     const isContest=a.submission_format==='contest';
     const participantId=isContest?contestParticipantId(b.contest_participant_id):null;
     const participantName=isContest?account.name:null;
-    const answer=isContest?'':String(b.answer||'').trim(),link=isContest?'':webUrl(b.url);
+    const answer=isContest?'':String(b.answer||'').trim(),link=isContest?'':workLink(b.url);
     if(answer.length>12000)throw fail(400,'Ответ слишком длинный');
     if(!isContest&&!answer&&!link)throw fail(400,'Добавьте ответ или ссылку на работу');
     const previous=(await c.query('SELECT * FROM assessment_results WHERE assessment_id=$1 AND student_id=$2 FOR UPDATE',[id,u.id])).rows[0];

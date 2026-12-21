@@ -158,6 +158,11 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    const hack=(await request('teacher','hackathons','POST',{title:'Тестовый хакатон'})).data;
    achievement=(await request('student','achievements','POST',{hackathon_id:hack.id,title:'Проект',contribution:'Мой вклад',github_url:'https://github.com/example/project',result:'participation'})).data;
    credit=(await request('student','credit-requests','POST',{offering_id:1,achievement_id:achievement.id,requested_scope:'assignment'})).data;
+   assert.equal((await request('other','achievements/'+achievement.id,'PATCH',{title:'Чужое'})).status,404);
+   assert.equal((await request('student','achievements/'+achievement.id,'PATCH',{github_url:'https://github.com.evil.net/example/project'})).status,400);
+   const edited=await request('student','achievements/'+achievement.id,'PATCH',{contribution:'Уточнённый вклад',github_url:'https://gitverse.ru/example/project'});
+   assert.equal(edited.status,200);assert.equal(edited.data.contribution,'Уточнённый вклад');
+   assert.equal((await request('student','credit-requests')).data.find(r=>r.id===credit.id).snapshot.contribution,'Мой вклад');
    assert.equal((await request('other','credit-requests')).data.length,0);
    assert.equal((await request('teacher2',`credit-requests/${credit.id}/decision`,'POST',{version:1,status:'approved',decision_scope:'whole_course',comment:'Чужой'})).status,404);
    const results=await Promise.all(['approved','rejected'].map(status=>request('teacher',`credit-requests/${credit.id}/decision`,'POST',{version:1,status,decision_scope:'assignment',comment:'Решение'})));

@@ -179,7 +179,7 @@ export async function features(req, res, u) {
   let m;
   if (method === "GET" && p === "/api/offerings")
     return rows(
-      `SELECT o.*,c.title,g.name group_name,offering_group_names(o.id) group_names FROM offerings o JOIN courses c ON c.id=o.course_id JOIN groups g ON g.id=o.group_id WHERE $2='coordinator' OR o.teacher_id=$1 OR EXISTS(SELECT 1 FROM memberships m WHERE offering_has_group(o.id,m.group_id) AND m.user_id=$1 AND m.starts_on<=CURRENT_DATE AND (m.ends_on IS NULL OR m.ends_on>=CURRENT_DATE)) ORDER BY c.title`,
+      `SELECT o.*,c.title,g.name group_name,offering_group_names(o.id) group_names,(SELECT name FROM users WHERE id=o.teacher_id) teacher_name FROM offerings o JOIN courses c ON c.id=o.course_id JOIN groups g ON g.id=o.group_id WHERE $2='coordinator' OR o.teacher_id=$1 OR EXISTS(SELECT 1 FROM memberships m WHERE offering_has_group(o.id,m.group_id) AND m.user_id=$1 AND m.starts_on<=CURRENT_DATE AND (m.ends_on IS NULL OR m.ends_on>=CURRENT_DATE)) ORDER BY c.title`,
       [u.id, u.role],
     );
   if (method === "GET" && p === "/api/directory") {

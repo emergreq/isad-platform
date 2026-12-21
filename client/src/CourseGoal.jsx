@@ -6,13 +6,13 @@ export default function CourseGoal({goal}) {
   const complete=total>0&&value===total&&!goal.openDebts;
   return <section className={`course-goal${complete?' course-goal-complete':''}`}>
     <div className="course-goal-header">
-      <span>Прогресс по работам</span>
-      <strong>{total?`${value} / ${total}`:'—'}</strong>
+      <div><span>Прогресс по работам</span><small>{total?`${value} из ${total} работ принято`:"Работы пока не опубликованы"}</small></div>
+      <strong>{total?`${percent}%`:'—'}</strong>
     </div>
     {total>0&&<div className="course-goal-track" role="progressbar" aria-label="Принятые работы" aria-valuemin={0} aria-valuemax={total} aria-valuenow={value}>
       <span style={{width:percent+'%'}}/>
     </div>}
-    <p className="course-goal-status">{total?goal.goal:'Работы пока не опубликованы'}</p>
+    {total>0&&complete&&<p className="course-goal-status">Все опубликованные работы приняты ✓</p>}
     {goal.points&&<p className="course-goal-points"><strong>{goal.points.value}{goal.points.total?' / '+goal.points.total:''}</strong> баллов за проверенные работы</p>}
     {(goal.overdue>0||goal.openDebts>0)&&<div className="course-goal-warning">
       {goal.overdue>0&&<span>Просрочено: {goal.overdue}</span>}

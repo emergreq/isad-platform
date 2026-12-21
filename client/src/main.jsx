@@ -5,7 +5,7 @@ import {tasksForSession,deadlineTarget} from './session-tasks.js';
 import WeekNavigation from './WeekNavigation.jsx';
 import {weekRange} from './study-week.js';
 import {matchesSubject} from './subject-filter.js';
-import StudentAttendance from './StudentAttendance.jsx';
+import AttendancePage from './AttendancePage.jsx';
 import AssessmentBook from './AssessmentBook.jsx';
 import FormDialog from './FormDialog.jsx';
 import React, { useEffect, useRef, useState } from "react";
@@ -20,7 +20,7 @@ import ProjectInterests from "./ProjectInterests.jsx";
 import {StudentDebts} from "./RetakeDays.jsx";
 import DebtManager from "./DebtManager.jsx";
 import CourseworkPanel, {CourseworkForm} from "./CourseworkPanel.jsx";
-import Journal from "./AttendanceJournal.jsx";
+
 import CourseRequirements,{assessmentNames} from "./CourseRequirements.jsx";
 import TeacherManagement from "./TeacherManagement.jsx";
 import CurationPage from "./CurationPage.jsx";
@@ -385,6 +385,9 @@ function App() {
   const courses = [...new Map((data.offerings || []).map(x => [x.title, x])).values()];
   const goalCards = ["student","headman"].includes(me?.role)
     ? progressReply(courses,data.assessments||[],data.debts||[]).cards : [];
+  const goalTotal=goalCards.reduce((sum,goal)=>sum+goal.progress.total,0);
+  const goalDone=goalCards.reduce((sum,goal)=>sum+goal.progress.value,0);
+  const goalPercent=goalTotal?Math.round(goalDone/goalTotal*100):0;
   const railDeadlines = weeklyOverview?.deadlines || [];
   const projects=data.projects||[];
   const selectedProject=projects.find(p=>p.id===openedProject);
@@ -519,6 +522,10 @@ function App() {
 
             <UpcomingSessions sessions={(data.sessions||[]).filter(s=>!s.cancelled&&new Date(s.starts_at)>=new Date()).slice(0,3)} works={data.assessments||[]}/>
             <section className="overview-box weekly-overview" style={{marginTop:18}}><div className="section-head"><h3>Контрольные и сроки</h3><button className="link" onClick={() => navigate("calendar")}>Календарь →</button></div><WeekNavigation value={studyWeek} onChange={setStudyWeek}/>{!weeklyOverview?<p className="empty">Загружаем…</p>:railDeadlines.length?railDeadlines.map(x=><div className="overview-item" key={x.key}><div><b>{x.title}</b><p>{x.course} · {x.date}</p></div><a href={deadlineTarget(x)}>{x.assessment_id?'Задание →':'Открыть →'}</a></div>):<p className="empty">На этой неделе контрольных и сроков нет</p>}</section>
+            {goalTotal>0&&<section className="study-progress-summary">
+              <div className="study-progress-copy"><h2>Учебный прогресс</h2><p><strong>{goalDone} из {goalTotal}</strong> опубликованных работ приняты</p><div className="study-progress-track" role="progressbar" aria-label="Принятые работы" aria-valuemin={0} aria-valuemax={goalTotal} aria-valuenow={goalDone}><span style={{width:goalPercent+'%'}}/></div><a href="#calendar">К заданиям →</a></div>
+              <div className="study-progress-ring" style={{'--progress':goalPercent+'%'}} aria-hidden="true"><span>{goalPercent}%</span></div>
+            </section>}
             <div className="section-head"><div><h2>Мои предметы</h2></div><button className="link" onClick={() => navigate("materials")}>Все материалы <Icon name="arrow" size={15}/></button></div>
             <div className="course-grid">
               {courses.length ? courses.map((course, i) => {
@@ -615,20 +622,7 @@ function App() {
             </details>}
           </>
         )}
-        {page === "attendance" && (
-          <>
-            {(staff || me.role === "headman") && (
-              <Journal
-                me={me}
-                api={api}
-                onChanged={load}
-                sessions={data.sessions || []}
-                offerings={data.offerings || []}
-              />
-            )}
-            {['student','headman'].includes(me.role)&&<StudentAttendance rows={data.attendance||[]} offerings={data.offerings||[]} onAsk={askAssistant}/>}
-          </>
-        )}
+        {page === "attendance" && <AttendancePage me={me} api={api} onChanged={load} sessions={data.sessions||[]} offerings={data.offerings||[]} rows={data.attendance||[]} onAsk={askAssistant}/>}
         {page === "debts" && (
           <Retakes
             subjectFilter={subjectFilter} onSubjectChange={chooseSubject}
@@ -758,6 +752,7 @@ function App() {
         )}
         {page === "projects" && (
           <>
+            {!openedApplication&&<>
             {!selectedProject&&<><ProjectInterests api={api}/>
             <div className="project-discovery">
               <h2>Найти команду</h2>
@@ -856,32 +851,21 @@ function App() {
               ))}
             </div>
             {!selectedProject&&!visibleProjects.length&&<p className="empty">Подходящих проектов пока нет.</p>}
-            <h2>Мои заявки и заявки в мои проекты</h2>
+            </>}
+            <h2>{openedApplication?'Заявка в проект':'Мои заявки и заявки в мои проекты'}</h2>
             <div className="project-application-catalog">
               {((selectedProject?(data.applications||[]).filter(a=>selectedProject.roles.some(r=>r.id===a.role_id)):data.applications)||[]).map(x=>openedApplication===x.id?<article className="project-application-detail" key={x.id}>
                   <button type="button" className="calendar-back" onClick={()=>setOpenedApplication(null)}>← Все заявки</button>
-                  <div>
-                    <b>
-                      {x.project} · {x.role}
-                    </b>
-                    <span>
-                      {x.applicant} · {x.message} ·{" "}
-                      {
-                        {
-                          pending: "На рассмотрении",
-                          accepted: "Принята",
-                          rejected: "Отклонена",
-                        }[x.status]
-                      }
-                    </span>
-                  <div className="candidate-profile">
-                    {x.candidate?.skills?.length>0&&<p><b>Навыки:</b> {x.candidate.skills.join(', ')}</p>}
-                    {(x.candidate?.topics?.length>0||x.candidate?.roles?.length>0)&&<p><b>Интересы:</b> {[...x.candidate.topics,...x.candidate.roles].join(', ')}</p>}
-                    {x.candidate?.bio&&<p>{x.candidate.bio}</p>}
-                    {x.resume_url?<a href={x.resume_url} target="_blank" rel="noreferrer">Резюме PDF ↗</a>:<span>Резюме ещё не приложено</span>}
-                    {x.user_id===me.id&&x.status==='pending'&&<button className="link" onClick={()=>setProjectApplication({application_id:x.id,role_id:x.role_id,project:x.project,role:x.role,message:x.message})}>Обновить резюме и профиль</button>}
-                  </div>
-                  </div>
+                  <div className="record-heading"><h2>{x.project}</h2><span className={'application-status '+x.status}>{({pending:'На рассмотрении',accepted:'Принята',rejected:'Отклонена'})[x.status]}</span></div>
+                  <dl className="record-fields">
+                    <div><dt>Роль</dt><dd>{x.role}</dd></div><div><dt>Кандидат</dt><dd>{x.applicant}</dd></div>
+                    <div className="record-full"><dt>Мотивация</dt><dd className="multiline">{x.message||'—'}</dd></div>
+                    <div><dt>Навыки</dt><dd>{x.candidate?.skills?.join(', ')||'—'}</dd></div>
+                    <div><dt>Интересы</dt><dd>{[...(x.candidate?.topics||[]),...(x.candidate?.roles||[])].join(', ')||'—'}</dd></div>
+                    <div className="record-full"><dt>О себе</dt><dd className="multiline">{x.candidate?.bio||'—'}</dd></div>
+                    <div><dt>Резюме</dt><dd>{x.resume_url?<a href={x.resume_url} target="_blank" rel="noreferrer">Открыть PDF ↗</a>:'Не приложено'}</dd></div>
+                  </dl>
+                  {x.user_id===me.id&&x.status==='pending'&&<button className="link" onClick={()=>setProjectApplication({application_id:x.id,role_id:x.role_id,project:x.project,role:x.role,message:x.message})}>Обновить резюме и профиль</button>}
                   {x.user_id !== me.id && x.status === "pending" && (
                     <div className="toolbar">
                       <button

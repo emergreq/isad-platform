@@ -1,4 +1,5 @@
 import {activeSchedule} from './schedule-publications.js';
+import {repositoryLink} from './submission-links.js';
 import {tasksForSession} from '../client/src/session-tasks.js';
 import {weekRange,workVisibleInWeek} from '../client/src/study-week.js';
 import {pool,transaction} from './db.js';
@@ -136,8 +137,22 @@ export async function mvp(req,res,u){
  }
  if(method==='POST'&&p==='/api/achievements'){
   const b=await json(req);if(!['student','headman'].includes(u.role))throw fail(403,'Доступно студенту');if(!['participation','prize','winner'].includes(b.result))throw fail(400,'Укажите результат');
-  if(b.certificate_file_id&&!(await rows("SELECT 1 FROM stored_files WHERE id=$1 AND owner_id=$2 AND material_id IS NULL AND purpose='personal'",[b.certificate_file_id,u.id])).length)throw fail(404,'Сертификат недоступен');
-  return (await rows('INSERT INTO achievements(owner_id,hackathon_id,title,github_url,contribution,certificate_file_id,result) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[u.id,b.hackathon_id?number(b.hackathon_id):null,text(b.title,200),webUrl(b.github_url),text(b.contribution),b.certificate_file_id||null,b.result]))[0];
+  if(b.certificate_file_id&&!(await rows("SELECT 1 FROM stored_files WHERE id=$1 AND owner_id=$2 AND material_id IS NULL AND purpose='personal' AND mime='application/pdf'",[b.certificate_file_id,u.id])).length)throw fail(404,'Сертификат недоступен');
+  return (await rows('INSERT INTO achievements(owner_id,hackathon_id,title,github_url,contribution,certificate_file_id,result) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[u.id,b.hackathon_id?number(b.hackathon_id):null,text(b.title,200),repositoryLink(b.github_url),text(b.contribution),b.certificate_file_id||null,b.result]))[0];
+ }
+ if(method==='PATCH'&&(m=p.match(/^\/api\/achievements\/(\d+)$/))){
+  if(!['student','headman'].includes(u.role))throw fail(403,'Доступно студенту');
+  const b=await json(req),achievementId=number(m[1]);
+  return transaction(async c=>{
+   const [a]=await rows('SELECT * FROM achievements WHERE id=$1 AND owner_id=$2 FOR UPDATE',[achievementId,u.id],c);
+   if(!a)throw fail(404,'Достижение не найдено');
+   const certificate=b.certificate_file_id===undefined?a.certificate_file_id:b.certificate_file_id||null;
+   if(certificate&&!(await rows("SELECT 1 FROM stored_files WHERE id=$1 AND owner_id=$2 AND material_id IS NULL AND purpose='personal' AND mime='application/pdf'",[certificate,u.id],c)).length)throw fail(404,'Сертификат недоступен');
+   const result=b.result??a.result;
+   if(!['participation','prize','winner'].includes(result))throw fail(400,'Укажите результат');
+   const hackathon=b.hackathon_id===undefined?a.hackathon_id:b.hackathon_id?number(b.hackathon_id):null;
+   return (await rows('UPDATE achievements SET hackathon_id=$3,title=$4,github_url=$5,contribution=$6,certificate_file_id=$7,result=$8 WHERE id=$1 AND owner_id=$2 RETURNING *',[achievementId,u.id,hackathon,text(b.title??a.title,200),b.github_url===undefined||b.github_url===a.github_url?a.github_url:repositoryLink(b.github_url),text(b.contribution??a.contribution),certificate,result],c))[0];
+  });
  }
  if(method==='GET'&&p==='/api/credit-requests')return rows(`SELECT cr.*,u.name student,c.title course,g.name group_name,offering_group_names(o.id) group_names,h.title hackathon FROM credit_requests cr JOIN users u ON u.id=cr.student_id JOIN offerings o ON o.id=cr.offering_id JOIN courses c ON c.id=o.course_id JOIN groups g ON g.id=o.group_id JOIN hackathons h ON h.id=cr.hackathon_id WHERE cr.student_id=$1 OR (o.teacher_id=$1 AND $2='teacher') OR $2='coordinator' ORDER BY cr.created_at DESC`,[u.id,u.role]);
  if(method==='POST'&&p==='/api/credit-requests'){

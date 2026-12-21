@@ -24,7 +24,7 @@ export default function HackathonCatalogue({items,me,staff,onChanged,formatDate,
     <h2>{event.title}</h2>{range(event)&&<p className="hackathon-date">{range(event)}</p>}
     <p className="multiline">{event.is_demo?'Пример заполнения достижения и заявки.':event.description}</p>
     {event.is_demo&&<ol><li>Добавьте достижение, выберите этот хакатон, укажите проект и личный вклад.</li><li>Укажите результат, приложите ссылку на проект и сертификат при наличии.</li><li>Во вкладке «Заявки на зачёт» выберите предмет и отправьте заявку преподавателю.</li></ol>}
-    <div className="toolbar">{event.source_url&&<a className="primary" href={event.source_url} target="_blank" rel="noreferrer">Открыть мероприятие ↗</a>}{!staff&&onAchievement&&<button className="soft" onClick={()=>onAchievement(event.id)}>Добавить достижение</button>}</div>
+    <div className="toolbar">{event.source_url&&<a className="primary" href={event.source_url} target="_blank" rel="noreferrer">Открыть мероприятие ↗</a>}{!staff&&onAchievement&&<button type="button" className="achievement-add-button" onClick={()=>onAchievement(event.id)}><span aria-hidden="true">+</span> Добавить достижение</button>}</div>
     {editable(event)&&<div className="hackathon-cover-editor"><label>Обложка (PNG, JPEG, WebP до 2 МБ)<input disabled={busy} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{if(e.target.files[0])update(event,e.target.files[0]);}}/></label>{event.has_cover&&<button type="button" className="link" disabled={busy} onClick={()=>update(event,null)}>Удалить обложку</button>}</div>}
     {error&&<p className="error" role="alert">{error}</p>}
    </div>
