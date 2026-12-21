@@ -580,3 +580,4 @@ form label:has(> input[type=checkbox]), form label:has(> input[type=radio]) {
 .portal-layout .project-card-preview .project-card-top{min-height:82px;gap:12px;}
 .portal-layout .project-card-preview .project-card-top .meta{font-size:13px;font-weight:650;letter-spacing:.02em;}
 .hackathon-tabs~.credit-request-card,.project-application-catalog+.credit-request-card{margin-top:24px;}
+.chat-sources .assistant-booking{display:block;margin-top:9px;min-height:36px;padding:8px 13px;font-size:13px;}

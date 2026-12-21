@@ -911,7 +911,7 @@ function App() {
 
         {page==='assistant'&&!assistantOpen&&<button className="assistant-action" onClick={()=>setAssistantOpen(true)}>Открыть помощника</button>}
       </main>
-      <FloatingAssistant key={me.id} open={assistantOpen} request={assistantRequest?.owner===me.id?assistantRequest:null} onOpen={()=>setAssistantOpen(true)} onClose={()=>setAssistantOpen(false)} me={me} offerings={data.offerings||[]} call={assistantCall} onAction={(draft)=>{
+      <FloatingAssistant key={me.id} open={assistantOpen} request={assistantRequest?.owner===me.id?assistantRequest:null} onOpen={()=>setAssistantOpen(true)} onClose={()=>setAssistantOpen(false)} me={me} offerings={data.offerings||[]} call={assistantCall} onChanged={load} onAction={(draft)=>{
         if(!staff)return;
         if(draft.type==='newCoursework')setCourseworkDraft(draft);
         else if(draft.type==='newAnnouncement')openAnnouncementForm(draft);
