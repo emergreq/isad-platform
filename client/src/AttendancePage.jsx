@@ -13,6 +13,6 @@ export default function AttendancePage({me,api,onChanged,sessions,offerings,rows
  const scoped=offerings.filter(o=>matchesSubject({...o,course:o.course||o.title},selected,offerings));
  const visible=rows.filter(r=>matchesSubject(r,selected,offerings));
  return <><CalendarSubjectHeader subject={subject.label} onBack={()=>{setSelected('');if(location.hash.includes('?'))location.hash='attendance';}}/>
- {['teacher','coordinator','headman'].includes(me.role)&&<Journal key={selected} me={me} api={api} onChanged={onChanged} sessions={sessions} offerings={scoped}/>}
+ {(['teacher','coordinator','headman'].includes(me.role)||me.role==='curator'&&me.can_teach)&&<Journal key={selected} me={me} api={api} onChanged={onChanged} sessions={sessions} offerings={scoped}/>}
  {['student','headman'].includes(me.role)&&<StudentAttendance key={selected} rows={visible} offerings={scoped} onAsk={onAsk}/>}</>;
 }

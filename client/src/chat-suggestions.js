@@ -42,10 +42,11 @@ const teacherSuggestions=[
 ];
 const words=value=>(String(value).toLowerCase().replaceAll('ё','е').match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>w.length>=2);
 const ignored=new Set(['как','мне','меня','мой','мои','какие','какой','хочу','помоги','уже','что','сколько','есть','могу']);
-export function chatSuggestions(question,staff,headman=false,coordinator=false){
+export function chatSuggestions(question,staff,headman=false,coordinator=false,curator=false){
  const journalSuggestion=['Как поставить посещаемость?','посещаемость отметка журнал староста поставить проставить присутствие'];
  const historySuggestion=["История заявок на зачёт","хакатон история заявки статус одобрено отклонено"];
- const list=coordinator?[...coordinatorSuggestions,journalSuggestion,...teacherSuggestions]:staff?[journalSuggestion,historySuggestion,...teacherSuggestions]:headman?[journalSuggestion,historySuggestion,...studentSuggestions]:[historySuggestion,...studentSuggestions];
+ const curatorSuggestions=[['Покажи посещаемость моих групп','журнал посещаемость пропуски'],['Покажи успеваемость моих групп','оценки успеваемость баллы'],['Кто должники в моих группах?','долги задолженности пересдачи'],['Как назначить старосту?','староста группа'],['История заявок на зачёт','хакатон заявки'],['Какие ближайшие хакатоны?','хакатоны события']];
+ const list=curator?[...curatorSuggestions,...(staff?teacherSuggestions:[])]:coordinator?[...coordinatorSuggestions,journalSuggestion,...teacherSuggestions]:staff?[journalSuggestion,historySuggestion,...teacherSuggestions]:headman?[journalSuggestion,historySuggestion,...studentSuggestions]:[historySuggestion,...studentSuggestions];
  const input=words(question).filter(w=>!ignored.has(w));
  if(!question.trim())return [];
  if(!input.length)return list.slice(0,3).map(([label])=>label);

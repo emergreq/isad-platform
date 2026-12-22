@@ -55,8 +55,8 @@ export default function ProfilePage({me,offerings,onChanged,call,upload,coursewo
      </button>
     </form>
    </section>}
-   {me.role==='teacher'&&<section className="meeting-box"><h3>Мои предметы и группы</h3>{offerings.map(o=><div className="teacher-course" key={o.id}><p>{o.title} · {teachingGroupLabel(o)}{o.assessment_type?' · '+assessmentNames[o.assessment_type]:''}</p><div className="toolbar"><button className="link" onClick={()=>setAddingGroup(o)}>+ Добавить группу</button><button className="link" onClick={()=>setJoint(o)}>Объединить группы</button><button className="link" onClick={()=>setRequirements(o)}>Форма контроля и условия</button></div></div>)}{!offerings.length&&<p>Преподавания ещё не назначены координатором.</p>}</section>}
-   <CourseworkPanel items={courseworks} offerings={offerings} staff={['teacher','coordinator'].includes(me.role)} api={settingsApi} onChanged={onChanged}/>
+   {(me.role==='teacher'||me.role==='curator'&&me.can_teach)&&<section className="meeting-box"><h3>Мои предметы и группы</h3>{offerings.map(o=><div className="teacher-course" key={o.id}><p>{o.title} · {teachingGroupLabel(o)}{o.assessment_type?' · '+assessmentNames[o.assessment_type]:''}</p><div className="toolbar"><button className="link" onClick={()=>setAddingGroup(o)}>+ Добавить группу</button><button className="link" onClick={()=>setJoint(o)}>Объединить группы</button><button className="link" onClick={()=>setRequirements(o)}>Форма контроля и условия</button></div></div>)}{!offerings.length&&<p>Преподавания ещё не назначены координатором.</p>}</section>}
+   <CourseworkPanel items={courseworks} offerings={offerings} staff={['teacher','coordinator'].includes(me.role)||me.role==='curator'&&me.can_teach} api={settingsApi} onChanged={onChanged}/>
    {joint&&<JointGroups offering={joint} call={call} onClose={()=>setJoint(null)} onSaved={onChanged}/>}
    {addingGroup&&<AddTeachingGroup offering={addingGroup} call={call} onClose={()=>setAddingGroup(null)} onSaved={onChanged}/>}
    {requirements&&<CourseRequirements offering={requirements} api={settingsApi} onClose={()=>setRequirements(null)} onSaved={onChanged}/>}

@@ -10,7 +10,7 @@ export default function TeacherManagement({directory, offerings, mutate}) {
   const [busy, setBusy] = useState(false);
   const [addingGroup,setAddingGroup]=useState(null),[joint,setJoint]=useState(null);
   const call=(path,value,method)=>value===undefined?fetch('/api/'+path).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error);return data;}):mutate(path,value,method);
-  const teachers = (directory.users || []).filter(u => u.role === 'teacher');
+  const teachers = (directory.users || []).filter(u => ['teacher','curator'].includes(u.role));
   async function save(event) {
     event.preventDefault(); setError(''); setBusy(true);
     const values = Object.fromEntries(new FormData(event.currentTarget));

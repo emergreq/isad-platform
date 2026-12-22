@@ -26,7 +26,7 @@ export async function assessments(req,u){
    AND ($2 IN ('teacher','coordinator') OR NOT EXISTS(SELECT 1 FROM assessment_results r WHERE r.assessment_id=a.id AND r.student_id=$1 AND r.decision='accepted')) ON CONFLICT DO NOTHING`,[u.id,u.role]);
  }
  if(path==='/api/assistant/teaching-summary'&&req.method==='GET'){
-  if(!['teacher','coordinator'].includes(u.role))throw fail(403,'Сводка доступна преподавателю');
+  if(!['teacher','coordinator'].includes(u.role)&&!(u.role==='curator'&&u.can_teach))throw fail(403,'Сводка доступна преподавателю');
   const oid=url.searchParams.get('offering_id');if(oid)await offering(u,oid,true);
   const work=(await pool.query(`SELECT a.*,c.title course,s.id session_id,s.title session_title,s.starts_at session_starts_at FROM assessments a LEFT JOIN homework h ON h.id=a.homework_id LEFT JOIN sessions s ON s.id=h.session_id JOIN offerings o ON o.id=a.offering_id JOIN courses c ON c.id=o.course_id WHERE ($2='coordinator' OR o.teacher_id=$1) AND ($3::int IS NULL OR o.id=$3) AND ${visible} ORDER BY a.due_at,a.id`,[u.id,u.role,oid?number(oid):null])).rows;
   const sections=[];

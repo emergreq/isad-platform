@@ -187,7 +187,7 @@ export async function libraryRoutes(req,res,u){
   const f=(await pool.query('SELECT * FROM stored_files WHERE id=$1',[m[1]])).rows[0];if(!f)throw fail(404,'Файл не найден');if(f.archived)throw fail(404,'Файл убран из материалов');
   if(f.material_id){const material=(await pool.query('SELECT * FROM materials WHERE id=$1',[f.material_id])).rows[0];await offering(u,material.offering_id);if(!material.published&&u.role!=='coordinator'&&(await offering(u,material.offering_id)).teacher_id!==u.id)throw fail(404,'Файл недоступен');}
   else if(f.purpose!=='schedule'&&f.owner_id!==u.id&&u.role!=='coordinator'){
-   const allowed=(await pool.query(`SELECT 1 FROM credit_requests cr JOIN offerings o ON o.id=cr.offering_id WHERE o.teacher_id=$1 AND cr.snapshot->>'certificate_file_id'=$2`,[u.id,f.id])).rowCount;
+   const allowed=(await pool.query(`SELECT 1 FROM credit_requests cr JOIN offerings o ON o.id=cr.offering_id WHERE (o.teacher_id=$1 OR ($3='curator' AND curator_has_student($1,cr.student_id,cr.offering_id))) AND cr.snapshot->>'certificate_file_id'=$2`,[u.id,f.id,u.role])).rowCount;
    const applicantResume=(await pool.query(`SELECT 1 FROM applications a JOIN project_roles pr ON pr.id=a.role_id JOIN projects p ON p.id=pr.project_id WHERE a.resume_file_id=$1 AND a.user_id=$2 AND p.owner_id=$3 AND $4='application/pdf' AND $5='personal' LIMIT 1`,[f.id,f.owner_id,u.id,f.mime,f.purpose])).rowCount;
    if(!allowed&&!applicantResume)throw fail(404,'Файл недоступен');
   }

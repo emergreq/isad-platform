@@ -12,7 +12,7 @@ export async function hackathonCover(req,res,user,id){
   res.end(event.cover_data);
   return;
  }
- if(!['teacher','coordinator'].includes(user.role))throw fail(403,'Доступно организатору');
+ if(!['teacher','coordinator'].includes(user.role)&&!(user.role==='curator'&&user.can_teach))throw fail(403,'Доступно организатору');
  if(!['PUT','DELETE'].includes(req.method))throw fail(405,'Метод не поддерживается');
  const {rows:[event]}=await pool.query('SELECT created_by FROM hackathons WHERE id=$1',[key]);
  if(!event||(user.role!=='coordinator'&&event.created_by!==user.id))throw fail(404,'Хакатон не найден');

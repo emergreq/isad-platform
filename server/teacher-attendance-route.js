@@ -2,7 +2,7 @@ import {pool} from './db.js';
 import {fail,number} from './mvp-utils.js';
 
 export async function teacherAttendanceSummary(req,user){
-  if(!['teacher','coordinator'].includes(user.role))throw fail(403,'Сводка доступна преподавателю');
+  if(!['teacher','coordinator'].includes(user.role)&&!(user.role==='curator'&&user.can_teach))throw fail(403,'Сводка доступна преподавателю');
   const raw=new URL(req.url,'http://localhost').searchParams.get('course_id');
   const courseId=raw?number(raw):null;
   return (await pool.query(`SELECT o.id offering_id,o.course_id,c.title course,u.id student_id,u.name,
