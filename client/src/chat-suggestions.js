@@ -13,6 +13,21 @@ const studentSuggestions=[
   ['Помоги написать о себе','профиль резюме навыки описание'],
   ['Что у меня завтра по расписанию?','занятие пара расписание завтра'],
 ];
+const coordinatorSuggestions=[
+ ['Как перевести студента в другую группу?','перевести перевод группа студент'],
+ ['Как исключить студента из группы?','удалить исключить убрать завершить студент группа членство'],
+ ['Как зачислить студента в группу?','зачислить добавить студент группа'],
+ ['Как добавить преподавателя?','препод учитель создать добавить'],
+ ['Как назначить преподавателю предмет?','назначить преподаватель предмет дисциплина'],
+ ['Как объединить группы?','совместные объединить группы преподаватель'],
+ ['Как добавить группу преподавателю?','добавить учитель преподаватель группа'],
+ ['Как назначить куратора?','куратор назначить создать'],
+ ['Как назначить старосту?','староста назначить сменить'],
+ ['Как создать группу?','создать группа'],
+ ['Как создать дисциплину?','дисциплина предмет добавить создать'],
+ ['Как добавить пользователя?','добавить пользователь учетка аккаунт'],
+ ['История заявок на зачёт','хакатон история заявки одобрено отклонено зачет'],
+];
 const teacherSuggestions=[
   ['Как добавить ДЗ?','домашка домашнее задание создать добавить дз'],
   ['Что проверить сначала?','проверка приоритет очередь проверить'],
@@ -27,9 +42,10 @@ const teacherSuggestions=[
 ];
 const words=value=>(String(value).toLowerCase().replaceAll('ё','е').match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>w.length>=2);
 const ignored=new Set(['как','мне','меня','мой','мои','какие','какой','хочу','помоги','уже','что','сколько','есть','могу']);
-export function chatSuggestions(question,staff,headman=false){
+export function chatSuggestions(question,staff,headman=false,coordinator=false){
  const journalSuggestion=['Как поставить посещаемость?','посещаемость отметка журнал староста поставить проставить присутствие'];
- const list=staff?[journalSuggestion,...teacherSuggestions]:headman?[journalSuggestion,...studentSuggestions]:studentSuggestions;
+ const historySuggestion=["История заявок на зачёт","хакатон история заявки статус одобрено отклонено"];
+ const list=coordinator?[...coordinatorSuggestions,journalSuggestion,...teacherSuggestions]:staff?[journalSuggestion,historySuggestion,...teacherSuggestions]:headman?[journalSuggestion,historySuggestion,...studentSuggestions]:[historySuggestion,...studentSuggestions];
  const input=words(question).filter(w=>!ignored.has(w));
  if(!question.trim())return [];
  if(!input.length)return list.slice(0,3).map(([label])=>label);

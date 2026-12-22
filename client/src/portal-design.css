@@ -581,3 +581,18 @@ form label:has(> input[type=checkbox]), form label:has(> input[type=radio]) {
 .portal-layout .project-card-preview .project-card-top .meta{font-size:13px;font-weight:650;letter-spacing:.02em;}
 .hackathon-tabs~.credit-request-card,.project-application-catalog+.credit-request-card{margin-top:24px;}
 .chat-sources .assistant-booking{display:block;margin-top:9px;min-height:36px;padding:8px 13px;font-size:13px;}
+
+/* Coordinator workspace */
+.coordinator-tabs{margin:0 0 24px;flex-wrap:wrap;width:fit-content;max-width:100%}
+.coordinator-tabs button{min-height:44px;padding:10px 16px}
+.coordinator-management .admin-section-head{align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.coordinator-management .admin-section-head h2{margin:0}
+.coordinator-management .admin-section-head .toolbar{margin:0}
+.coordinator-management .admin-filters{display:flex;align-items:end;gap:16px;flex-wrap:wrap;padding:18px 20px;margin-bottom:16px;border:1px solid #d5e2f6;border-radius:15px;background:#fff}
+.coordinator-management .admin-filters label{flex:1;min-width:175px;margin:0}
+.coordinator-management .admin-filters .performance-tabs{flex:0 1 auto}
+.coordinator-management .admin-member-list>.admin-member{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:18px 20px}
+.coordinator-management .admin-member-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.coordinator-management .admin-member-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.coordinator-management .admin-member-actions button{white-space:nowrap}
+@media(max-width:700px){.coordinator-management .admin-member-list>.admin-member{align-items:flex-start;flex-direction:column;gap:12px}.coordinator-management .admin-member-actions{justify-content:flex-start}.coordinator-tabs{width:100%}}

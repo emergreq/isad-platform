@@ -60,3 +60,27 @@ export function creditReviewReply(requests,offerings){
   });
   return {text:cards.length?`Заявок на рассмотрении: ${cards.length}. Ниже предварительная оценка содержания и доказательств. Решение о зачёте принимает преподаватель.`:'Нет новых заявок на зачёт.',cards};
 }
+
+const creditStatuses={pending:'На рассмотрении',approved:'Одобрено',rejected:'Отклонено',needs_info:'Нужно уточнение'};
+export function creditHistoryQuestion(question,context={}){
+ const q=norm(question);
+ const requests=/заяв[ко]/.test(q)&&/зачет|хакатон|достижени/.test(q);
+ const history=/истори|статус|решени|результат|одобрен|отклон|принят|рассмотрен|уточнен|прошл|все|мои|кто.*подал|какие.*подал|список/.test(q);
+ const review=/какие.*подход|помо.*рассмотр|оценить.*заявк|рекоменд.*заявк|как.*рассмотр/.test(q);
+ return (requests||context.intent==='credit-history'&&/заяв[ко]/.test(q))&&history&&!review||context.intent==='credit-history'&&/^(?:а\s+)?(?:одобрен|отклон|на рассмотр|нужн.*уточн|все|прошл)/.test(q);
+}
+export function creditHistoryReply(requests,offerings,question,courseId=null){
+ const q=norm(question);
+ const filter=/отклон/.test(q)?'rejected':/одобрен|одобри|принят/.test(q)?'approved':/уточнен|уточнит/.test(q)?'needs_info':/на рассмотр|ожида/.test(q)?'pending':null;
+ const scoped=requests.filter(r=>!courseId||offerings.some(o=>String(o.course_id)===String(courseId)&&String(o.id)===String(r.offering_id)));
+ const rows=filter?scoped.filter(r=>r.status===filter):scoped;
+ const counts=Object.keys(creditStatuses).map(status=>creditStatuses[status]+': '+scoped.filter(r=>r.status===status).length);
+ const cards=rows.map(r=>({title:(r.snapshot?.title||r.hackathon||'Хакатон')+' · '+r.course,detail:[
+  r.student,creditStatuses[r.status]||r.status,
+  r.requested_scope?'Запрошено: '+(scopeNames[r.requested_scope]||r.requested_scope):'',
+  r.decision_scope?'Решение: '+(scopeNames[r.decision_scope]||r.decision_scope):'',
+  r.created_at?'Подано '+new Date(r.created_at).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'}):'',
+  r.comment?'Комментарий преподавателя: '+r.comment:''
+ ].filter(Boolean).join('\n'),href:'#hackathons/credit-'+r.id,label:'Открыть заявку'}));
+ return {text:scoped.length?('Всего заявок: '+scoped.length+'. '+counts.join(' · ')+(filter?'\nПо выбранному статусу: '+rows.length:'') ): 'Заявок на зачёт пока нет.',cards:cards.length?cards:[{title:'Заявки на зачёт',href:'#hackathons/credit',label:'Открыть историю'}]};
+}

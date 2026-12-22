@@ -1,5 +1,7 @@
 import { moscowDay } from "./today-schedule.js";
 import FloatingAssistant from './FloatingAssistant.jsx';
+import CoordinatorActionForm from './CoordinatorActionForm.jsx';
+import {coordinatorActions,activeMemberships,memberKey} from './coordinator-assistant.js';
 import UpcomingSessions from './UpcomingSessions.jsx';
 import {tasksForSession,deadlineTarget} from './session-tasks.js';
 import WeekNavigation from './WeekNavigation.jsx';
@@ -242,6 +244,7 @@ function App() {
   useEffect(()=>{try{setSubjectFilter(currentRoute().subject||localStorage.getItem('isad.subject.'+me?.id)||'');}catch{setSubjectFilter('');}},[me?.id]);
   const chooseSubject=value=>{setSubjectFilter(value);try{localStorage.setItem('isad.subject.'+me.id,value);}catch{}};
   const [requirements,setRequirements]=useState(null);
+  const [coordinatorDraft,setCoordinatorDraft]=useState(null);
   const [assistantOpen,setAssistantOpen]=useState(false);
   const [assistantRequest,setAssistantRequest]=useState(null);
   const askAssistant=question=>{setAssistantOpen(true);setAssistantRequest({id:Date.now()+Math.random(),owner:me.id,question});};
@@ -463,6 +466,7 @@ function App() {
             onClick={async () => {
               try {
                 await api("logout", { method: "POST", body: "{}" });
+                setCoordinatorDraft(null);
                 setMe(null);
                 setData({});
                 setPage("home");
@@ -905,18 +909,20 @@ function App() {
             offerings={data.offerings}
             edit={edit}
             mutate={mutate}
-            curation={data.curation}
+            curation={data.curation} routeKey={routeKey} openAction={setCoordinatorDraft}
           />
         )}
 
         {page==='assistant'&&!assistantOpen&&<button className="assistant-action" onClick={()=>setAssistantOpen(true)}>Открыть помощника</button>}
       </main>
       <FloatingAssistant key={me.id} open={assistantOpen} request={assistantRequest?.owner===me.id?assistantRequest:null} onOpen={()=>setAssistantOpen(true)} onClose={()=>setAssistantOpen(false)} me={me} offerings={data.offerings||[]} call={assistantCall} onChanged={load} onAction={(draft)=>{
+        if(draft.type==='coordinator'&&coordinator&&coordinatorActions[draft.operation]){setCoordinatorDraft(draft);return;}
         if(!staff)return;
         if(draft.type==='newCoursework')setCourseworkDraft(draft);
         else if(draft.type==='newAnnouncement')openAnnouncementForm(draft);
         else if(draft.type==='newHomework')openHomeworkForm({...draft,fromChat:true});
       }}/>
+      {coordinator&&coordinatorDraft&&<CoordinatorActionForm key={coordinatorDraft.operation} draft={coordinatorDraft} directory={data.directory} offerings={data.offerings||[]} mutate={mutate} api={api} Form={Form} onClose={()=>setCoordinatorDraft(null)}/>}
       {staff&&courseworkDraft&&<CourseworkForm
         offerings={offerings.filter(o=>!courseworkDraft.courseId||String(o.course_id)===courseworkDraft.courseId)}
         api={api} onChanged={load} onClose={()=>setCourseworkDraft(null)} draft={courseworkDraft}
@@ -1056,246 +1062,35 @@ function HeadmanAssignments({ directory, groups, edit, mutate }) {
   );
 }
 
-function Admin({ directory = {}, offerings = [], edit, mutate, curation }) {
-  const users = (directory.users || []).map((u) =>
-      option(u.id, `${u.name} · ${roleNames[u.role]}`),
-    ),
-    groups = (directory.groups || []).map((g) => option(g.id, g.name)),
-    courses = (directory.courses || []).map((c) => option(c.id, c.title));
-  const today = moscowDay(Date.now());
-
-  function transfer(membership) {
-    const student = (directory.users || []).find((user) => user.id === membership.user_id);
-    const source = groups.find((group) => group.value === membership.group_id);
-    const targets = groups.filter((group) => group.value !== membership.group_id);
-    edit(
-      `Перевести студента · ${student.name}`,
-      [
-        { name: "target_group_id", label: "Новая группа", options: targets },
-        field("transfer_on", "Дата перевода", "date"),
-      ],
-      async (values) => {
-        const start = membership.starts_on.slice(0, 10);
-        if (values.transfer_on < today || values.transfer_on <= start) {
-          throw Error("Выберите дату не раньше сегодняшней и позже начала членства");
-        }
-        const target = targets.find((group) => String(group.value) === String(values.target_group_id));
-        const lastDay = new Date(values.transfer_on + "T00:00:00Z");
-        lastDay.setUTCDate(lastDay.getUTCDate() - 1);
-        const lastDate = lastDay.toISOString().slice(0, 10);
-        const formatDate = (date) => date.split("-").reverse().join(".");
-        const headmanNote = (directory.headmen || []).some((item) =>
-          item.user_id === membership.user_id && item.group_id === membership.group_id &&
-          item.starts_on <= lastDate && (!item.ends_on || item.ends_on > lastDate),
-        ) ? `\nПолномочия старосты в прежней группе закончатся ${formatDate(lastDate)}.` : "";
-        if (!window.confirm(
-          `Перевести ${student.name} из ${source.label} в ${target.label} с ${formatDate(values.transfer_on)}?\nПоследний день в прежней группе — ${formatDate(lastDate)}.${headmanNote}`,
-        )) return false;
-        return mutate("memberships/transfer", {
-          user_id: membership.user_id,
-          group_id: membership.group_id,
-          starts_on: start,
-          ...values,
-        });
-      },
-    );
-  }
-  return (
-    <>
-      <div className="toolbar">
-        <button
-          className="primary"
-          onClick={() =>
-            edit(
-              "Новый пользователь",
-              [
-                field("name", "Имя"),
-                field("email", "Почта", "email"),
-                field(
-                  "password",
-                  "Начальный пароль (от 12 символов)",
-                  "password",
-                ),
-                {
-                  name: "role",
-                  label: "Роль",
-                  options: Object.entries(roleNames).map(([k, v]) =>
-                    option(k, v),
-                  ),
-                },
-              ],
-              "users",
-            )
-          }
-        >
-          + Пользователь
-        </button>
-        <button
-          className="primary"
-          onClick={() =>
-            edit("Новая группа", [field("name", "Название")], "groups")
-          }
-        >
-          + Группа
-        </button>
-        <button
-          className="primary"
-          onClick={() =>
-            edit("Новая дисциплина", [field("title", "Название")], "courses")
-          }
-        >
-          + Дисциплина
-        </button>
-        <button
-          className="primary"
-          onClick={() =>
-            edit(
-              "Новое преподавание",
-              [
-                { name: "course_id", label: "Дисциплина", options: courses },
-                {
-                  name: "teacher_id",
-                  label: "Преподаватель",
-                  options: (directory.users || [])
-                    .filter((u) => u.role === "teacher")
-                    .map((u) => option(u.id, u.name)),
-                },
-                { name: "group_id", label: "Группа", options: groups },
-                field("semester", "Семестр"),
-              ],
-              "offerings",
-            )
-          }
-        >
-          + Преподавание
-        </button>
-        <button
-          className="primary"
-          onClick={() =>
-            edit(
-              "Зачислить в группу",
-              [
-                { name: "user_id", label: "Студент", options: users },
-                { name: "group_id", label: "Группа", options: groups },
-                field("starts_on", "Дата начала", "date"),
-                {
-                  ...field("ends_on", "Дата окончания", "date"),
-                  required: false,
-                },
-              ],
-              "memberships",
-            )
-          }
-        >
-          Зачислить в группу
-        </button>
-      </div>
-      <TeacherManagement directory={directory} offerings={offerings} mutate={mutate}/>
-      <CurationPage data={curation} coordinator mutate={mutate}/>
-      <h2>Пользователи</h2>
-      <List
-        rows={(directory.users || []).filter(u => u.role !== 'teacher')}
-        render={(x) => (
-          <>
-            <b>{x.name}</b>
-            <span>
-              {roleNames[x.role]} · {x.email}
-            </span>
-          </>
-        )}
-      />
-      <h2>Состав групп и периоды</h2>
-      <List
-        rows={directory.memberships}
-        render={(m) => (
-          <>
-            <div>
-              <b>
-                {(directory.users || []).find((u) => u.id === m.user_id)?.name}{" "}
-                ·{" "}
-                {
-                  (directory.groups || []).find((g) => g.id === m.group_id)
-                    ?.name
-                }
-              </b>
-              <span>
-                С {new Date(m.starts_on).toLocaleDateString("ru-RU")} ·{" "}
-                {m.ends_on
-                  ? `по ${new Date(m.ends_on).toLocaleDateString("ru-RU")}`
-                  : "действует"}
-              </span>
-            </div>
-            {m.starts_on.slice(0, 10) <= today &&
-              (!m.ends_on || m.ends_on.slice(0, 10) >= today) &&
-              groups.length > 1 &&
-              (directory.users || []).some((user) => user.id === m.user_id) && (
-                <button className="link" onClick={() => transfer(m)}>Перевести</button>
-              )}
-            {!m.ends_on && (
-              <button
-                className="link"
-                onClick={() =>
-                  edit(
-                    "Завершить членство",
-                    [
-                      {
-                        name: "user_id",
-                        label: "Студент",
-                        options: [
-                          option(
-                            m.user_id,
-                            (directory.users || []).find(
-                              (u) => u.id === m.user_id,
-                            )?.name,
-                          ),
-                        ],
-                        value: m.user_id,
-                      },
-                      {
-                        name: "group_id",
-                        label: "Группа",
-                        options: [
-                          option(
-                            m.group_id,
-                            (directory.groups || []).find(
-                              (g) => g.id === m.group_id,
-                            )?.name,
-                          ),
-                        ],
-                        value: m.group_id,
-                      },
-                      field(
-                        "starts_on",
-                        "Начало периода",
-                        "date",
-                        m.starts_on.slice(0, 10),
-                      ),
-                      field("ends_on", "Окончание периода", "date"),
-                    ],
-                    "memberships/end",
-                  )
-                }
-              >
-                Завершить период
-              </button>
-            )}
-          </>
-        )}
-      />
-      <HeadmanAssignments directory={directory} groups={groups} edit={edit} mutate={mutate} />
-      <h2>Преподавания</h2>
-      <List
-        rows={offerings}
-        render={(x) => (
-          <>
-            <b>{x.title}</b>
-            <span>
-              {teachingGroupLabel(x)} · {x.semester}
-            </span>
-          </>
-        )}
-      />
-    </>
-  );
+function Admin({directory={},offerings=[],edit,mutate,curation,routeKey,openAction}){
+ const tabs=[['groups','Группы'],['teachers','Преподаватели'],['curators','Кураторы и старосты'],['users','Пользователи'],['courses','Дисциплины']];
+ const routeTab=()=>tabs.some(([id])=>id===currentRoute().focus)?currentRoute().focus:'groups';
+ const [tab,setTab]=useState(routeTab),[group,setGroup]=useState(''),[search,setSearch]=useState(''),[history,setHistory]=useState(false);
+ useEffect(()=>{setTab(routeTab());setSearch('');},[routeKey]);
+ const open=(operation,extra={})=>openAction({operation,...extra});
+ const groups=(directory.groups||[]).map(g=>option(g.id,g.name));
+ const today=moscowDay(Date.now());
+ const current=activeMemberships(directory,today);
+ const membershipRows=(directory.memberships||[]).filter(m=>history?!current.some(a=>memberKey(a)===memberKey(m)):current.some(a=>memberKey(a)===memberKey(m)));
+ const matches=value=>String(value||'').toLowerCase().includes(search.trim().toLowerCase());
+ const studentName=id=>(directory.users||[]).find(u=>u.id===id)?.name||'Студент';
+ const groupName=id=>groups.find(g=>g.value===id)?.label||'Группа';
+ const visibleMembers=membershipRows.filter(m=>(!group||String(m.group_id)===group)&&(matches(studentName(m.user_id))||matches(groupName(m.group_id))));
+ return <section className="coordinator-management">
+  <nav className="performance-tabs coordinator-tabs" aria-label="Управление">{tabs.map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} onClick={()=>{setTab(id);setSearch('');if(location.hash!=='#admin/'+id)location.hash='admin/'+id;}}>{label}</button>)}</nav>
+  {tab==='groups'&&<>
+   <div className="section-head admin-section-head"><h2>Состав групп</h2><div className="toolbar"><button className="primary" onClick={()=>open('enrollStudent')}>Зачислить студента</button><button className="soft" onClick={()=>open('newGroup')}>+ Группа</button></div></div>
+   <div className="admin-filters"><label>Учебная группа<select value={group} onChange={e=>setGroup(e.target.value)}><option value="">Все группы</option>{groups.map(g=><option key={g.value} value={g.value}>{g.label}</option>)}</select></label><label>Поиск<input placeholder="ФИО студента" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="performance-tabs"><button aria-pressed={!history} onClick={()=>setHistory(false)}>Текущие</button><button aria-pressed={history} onClick={()=>setHistory(true)}>История и будущие</button></div></div>
+   <div className="list admin-member-list">{visibleMembers.length?visibleMembers.map(m=><div className="admin-member" key={memberKey(m)}><div className="admin-member-info"><b>{studentName(m.user_id)}</b><span>{groupName(m.group_id)} · с {m.starts_on.slice(0,10).split('-').reverse().join('.')} {m.ends_on?'по '+m.ends_on.slice(0,10).split('-').reverse().join('.'):m.starts_on.slice(0,10)>today?'· запланировано':'· действует'}</span></div><div className="admin-member-actions">
+   {!history&&groups.length>1&&<button className="soft" onClick={()=>open('transferStudent',{membership:m})}>Перевести</button>}
+   {!history&&<button className="soft" onClick={()=>open('endMembership',{membership:m})}>Завершить период</button>}
+   </div></div>):<Empty/>}</div>
+  </>}
+  {tab==='teachers'&&<TeacherManagement directory={directory} offerings={offerings} mutate={mutate}/>}
+  {tab==='curators'&&<><CurationPage data={curation} coordinator mutate={mutate}/><HeadmanAssignments directory={directory} groups={groups} edit={edit} mutate={mutate}/></>}
+  {tab==='users'&&<><div className="section-head admin-section-head"><h2>Пользователи</h2><button className="primary" onClick={()=>open('newUser')}>+ Пользователь</button></div><div className="admin-filters"><label>Поиск<input placeholder="Имя, почта или роль" value={search} onChange={e=>setSearch(e.target.value)}/></label></div><List rows={(directory.users||[]).filter(u=>matches(u.name+' '+u.email+' '+roleNames[u.role]))} render={x=><><b>{x.name}</b><span>{roleNames[x.role]} · {x.email}</span></>}/></>}
+  {tab==='courses'&&<><div className="section-head admin-section-head"><h2>Дисциплины</h2><div className="toolbar"><button className="soft" onClick={()=>open('newCourse')}>+ Дисциплина</button><button className="primary" onClick={()=>open('newOffering')}>+ Преподавание</button></div></div><List rows={directory.courses||[]} render={x=><b>{x.title}</b>}/><h2>Преподавания</h2><List rows={offerings} render={x=><><div><b>{x.title}</b><span>{teachingGroupLabel(x)} · {x.semester} · {x.teacher_name}</span></div><button className="soft" onClick={()=>open('assignTeacher',{offering:x})}>Назначить преподавателя</button></>}/></>}
+ </section>;
 }
+
 createRoot(document.getElementById("root")).render(<App />);
