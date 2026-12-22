@@ -14,7 +14,7 @@ const deadline=work=>short(moscowToday(work.due_at))+(work.all_day?'':' в '+tim
 export function studyPlanQuestion(question,context={}){
  const q=clean(question);
  if(/план(?:ирование|ировщик)?\s+(?:запроса|выполнения запроса)|explain|query plan|план\s+(?:курсовой|проекта|презентации|доклада)/.test(q))return false;
- return /(?:состав|сдела|подготов|постро|распиш|спланир|организ).*(?:план.*(?:недел|учеб|сегодня|завтра|задани|дедлайн)|недел|что делать)|план.*(?:недел|сегодня|завтра|учеб|задани|дедлайн)|(?:что|какие задания).*(?:делать|сделать|выполнить|сдать|учить|готовить).*(?:сегодня|завтра|недел)|(?:сегодня|завтра|недел).*(?:что делать|что сделать|что сдать|какие задания)|^(?:что делать|с чего начать|что мне делать)(?:\s*[?!.])?$/.test(q)
+ return /(?:состав|сдела|подготов|постро|распиш|спланир|организ).*(?:план.*(?:недел|учеб|сегодня|завтра|задани|дедлайн)|недел|что делать)|план.*(?:недел|сегодня|завтра|учеб|задани|дедлайн)|(?:что|когда).*(?:и когда|делать|сдавать).*(?:недел|сегодня|завтра)|(?:что|какие задания).*(?:делать|сделать|выполнить|сдать|учить|готовить).*(?:сегодня|завтра|недел)|(?:сегодня|завтра|недел).*(?:что делать|что сделать|что сдать|какие задания)|^(?:что делать|с чего начать|что мне делать)(?:\s*[?!.])?$/.test(q)
  ||context.intent==='study-plan'&&/^(?:а\s+)?(?:сегодня|завтра|на эту неделю|на следующую неделю|что потом|что дальше)(?:\s*[?!.])?$/.test(q);
 }
 
@@ -35,7 +35,7 @@ export function studyPlanReply(range,{works=[],debts=[],registrations=[],calenda
  const allowed=new Set(selected.map(o=>String(o.id)));
  const inScope=row=>!courseId||allowed.has(String(row.offering_id));
  const names=new Set(selected.map(o=>courseKey(o.title||o.course)));
- const active=works.filter(w=>inScope(w)&&w.access!=='history'&&w.result?.decision!=='accepted'&&Number.isFinite(Date.parse(w.due_at)));
+ const active=works.filter(w=>inScope(w)&&w.access!=='history'&&!(w.result?.decision==='accepted'&&Number(w.result?.grade)!==2)&&Number.isFinite(Date.parse(w.due_at)));
  const pending=active.filter(w=>w.result?.decision==='submitted');
  const actionable=active.filter(w=>w.result?.decision!=='submitted').sort((a,b)=>Date.parse(a.due_at)-Date.parse(b.due_at));
  const overdue=actionable.filter(w=>Date.parse(w.due_at)<now);

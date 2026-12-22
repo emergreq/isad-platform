@@ -26,7 +26,12 @@ test('coordinator opens all administrative workflows without invoking a mutation
  assert.equal(Object.keys(questions).length,Object.keys(coordinatorActions).length);
  for(const [operation,q] of Object.entries(questions)){
   assert.equal(coordinatorReply(q,'coordinator')?.action?.operation,operation,q);
-  for(const role of ['teacher','student','headman','curator'])assert.equal(coordinatorReply(q,role),null,role+' '+q);
+  for(const role of ['teacher','student','headman','curator']){
+   const denied=coordinatorReply(q,role);
+   assert.equal(denied?.action,undefined,role+' '+q);
+   if(['transferStudent','endMembership','enrollStudent'].includes(operation))assert.match(denied.text,/координатор/);
+   else assert.equal(denied,null);
+  }
  }
  assert.equal(coordinatorReply('Покажи список преподавателей','coordinator').cards[0].href,'#admin/teachers');
  assert.equal(coordinatorReply('Как добавить ДЗ группе?','coordinator'),null);

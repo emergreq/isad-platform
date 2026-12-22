@@ -235,7 +235,7 @@ function App() {
   useEffect(()=>{if(!me)return;let active=true;const range=weekRange(studyWeek);setWeeklyOverview(null);api(`study-overview?from=${range.from}&to=${range.to}`).then(value=>{if(active)setWeeklyOverview(value);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[studyWeek,me?.id,data['study-overview']?.as_of]);
   const [subjectFilter,setSubjectFilter]=useState('');
   const [projectQuery,setProjectQuery]=useState('');
-  const [openedApplication,setOpenedApplication]=useState(null);
+  const [openedApplication,setOpenedApplication]=useState(()=>currentRoute().page==='projects'&&currentRoute().focus==='applications'&&/^\d+$/.test(currentRoute().application||'')?Number(currentRoute().application):null);
   const projectApplicationsView=page==="projects"&&currentRoute().focus==="applications";
   const [openedProject,setOpenedProject]=useState(()=>currentRoute().page==='projects'&&/^project-\d+$/.test(currentRoute().focus)?Number(currentRoute().focus.slice(8)):null);
   const [projectRole,setProjectRole]=useState('');
@@ -263,7 +263,7 @@ function App() {
     const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);
     return()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[me?.id]);
-  useEffect(()=>{const changed=()=>{const route=currentRoute();setOpenedApplication(null);setOpenedProject(route.page==='projects'&&/^project-\d+$/.test(route.focus)?Number(route.focus.slice(8)):null);if(route.subject)setSubjectFilter(route.subject);setPage((menu.some(x=>x[0]===route.page)||['homework','admin','curation','notifications'].includes(route.page))?route.page:'home');setRouteKey(location.hash);setRequirements(null);setEditor(null);setQuery('');if(route.page==='home')api('offerings').then(offerings=>setData(d=>({...d,offerings}))).catch(()=>{});if(route.page==='projects')api('projects').then(projects=>setData(d=>({...d,projects}))).catch(()=>{});if(route.page==='sessions')api('schedule').then(schedule=>setData(d=>({...d,schedule}))).catch(()=>{});};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
+  useEffect(()=>{const changed=()=>{const route=currentRoute();setOpenedApplication(route.page==='projects'&&route.focus==='applications'&&/^\d+$/.test(route.application||'')?Number(route.application):null);setOpenedProject(route.page==='projects'&&/^project-\d+$/.test(route.focus)?Number(route.focus.slice(8)):null);if(route.subject)setSubjectFilter(route.subject);setPage((menu.some(x=>x[0]===route.page)||['homework','admin','curation','notifications'].includes(route.page))?route.page:'home');setRouteKey(location.hash);setRequirements(null);setEditor(null);setQuery('');if(route.page==='home')api('offerings').then(offerings=>setData(d=>({...d,offerings}))).catch(()=>{});if(route.page==='projects')api('projects').then(projects=>setData(d=>({...d,projects}))).catch(()=>{});if(route.page==='sessions')api('schedule').then(schedule=>setData(d=>({...d,schedule}))).catch(()=>{});};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
   useEffect(() => {
     const handleKey = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -916,7 +916,7 @@ function App() {
         {page==='assistant'&&!assistantOpen&&<button className="assistant-action" onClick={()=>setAssistantOpen(true)}>Открыть помощника</button>}
       </main>
       <FloatingAssistant key={me.id} open={assistantOpen} request={assistantRequest?.owner===me.id?assistantRequest:null} onOpen={()=>setAssistantOpen(true)} onClose={()=>setAssistantOpen(false)} me={me} offerings={data.offerings||[]} call={assistantCall} onChanged={load} onAction={(draft)=>{
-        if(draft.type==='coordinator'&&coordinator&&coordinatorActions[draft.operation]){setCoordinatorDraft(draft);return;}
+        if(draft.type==='coordinator'&&coordinator&&coordinatorActions[draft.operation]){const section=({newTeacher:'teachers',assignTeacher:'teachers',addTeachingGroup:'teachers',jointTeachingGroups:'teachers',newCurator:'curators',assignCurator:'curators',assignHeadman:'curators',cancelHeadman:'curators',newUser:'users',newStudent:'users',newCourse:'courses',newOffering:'courses'})[draft.operation]||'groups';navigate('admin');location.hash='admin/'+section;setCoordinatorDraft(draft);setAssistantOpen(false);return;}
         if(!staff)return;
         if(draft.type==='newCoursework')setCourseworkDraft(draft);
         else if(draft.type==='newAnnouncement')openAnnouncementForm(draft);

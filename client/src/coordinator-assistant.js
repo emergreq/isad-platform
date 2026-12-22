@@ -36,12 +36,19 @@ const rules=[
  [/пользовател|учетн|аккаунт/,/созда|добав|добв|зарегистр/,'newUser'],
 ];
 export function coordinatorReply(question,role){
- if(role!=='coordinator')return null;
  const q=normalize(question);
  // Academic workflows go to the usual teacher/student tools even for coordinators.
  if(/дз|домаш|задани|курсов|анонс|посещ|балл|оценк|пересдач|задолж|долг|хакатон|заявк|контакт|материал|расписан|заняти|экзам|контрольн/.test(q))return null;
  const match=rules.find(([target,verb,,extra])=>target.test(q)&&verb.test(q)&&(!extra||extra.test(q)));
- if(match){const operation=match[2],[label,text]=coordinatorActions[operation];return {text,action:{type:'coordinator',operation,label,question}};}
+ if(match){
+  const operation=match[2],[label,text]=coordinatorActions[operation];
+  if(role!=='coordinator'){
+   if(!['transferStudent','endMembership','enrollStudent'].includes(operation))return null;
+   return {text:'Эту операцию выполняет координатор в разделе «Управление» → «Группы». Обратись к координатору и укажи ФИО студента, группу и дату. '+(operation==='transferStudent'?'При переводе также укажи новую группу.':''),cards:[{title:'Контакты координатора',href:'#contacts',label:'Открыть контакты'}]};
+  }
+  return {text,action:{type:'coordinator',operation,label,question}};
+ }
+ if(role!=='coordinator')return null;
  if(/управлен|что.*мож.*координатор|помощ.*координатор/.test(q))return {text:'Могу помочь с составом групп, учётными записями, преподавателями, дисциплинами и назначениями кураторов и старост.',cards:[{title:'Управление',href:'#admin',label:'Открыть раздел'}]};
  if(/список|покаж|посмотр|найти|где|откры|сколько|кто/.test(q)){
   const lists=[[/групп|студент|членств/,'Состав групп','groups'],[/препод|учител/,'Преподаватели','teachers'],[/куратор|старост/,'Кураторы и старосты','curators'],[/пользовател/,'Пользователи','users'],[/дисциплин|предмет|преподавани/,'Дисциплины','courses']];

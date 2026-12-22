@@ -4,7 +4,7 @@ import {assessmentNames} from './course-requirements.js';
 export function studentTool(question) {
   const q=question.toLowerCase().replaceAll('ё','е');
   if (/прогресс|моя цель|достижимость|что осталось.*(?:закры|зачет)|как закрыть предмет|до закрытия|сколько.*(?:работ|заданий).*остал/.test(q)) return 'progress';
-  if (/сколько.*(?:оценок|баллов|двоек|троек|четверок|пятерок)/.test(q)) return 'marks';
+  if (/сколько.*(?:оценок|баллов|двоек|троек|четверок|пятерок|балл|оценк)/.test(q)||/(?:какие|мои|покажи|посмотреть).*(?:оценк|балл)/.test(q)&&!/двойк|не сдан|не сдал/.test(q)) return 'marks';
   if (/расписан|(?:какие|когда|что за|ближайш).*пары|(?:какие|когда|ближайш).*заняти/.test(q) && !/задан|дедлайн|срок|к какому/.test(q)) return 'schedule';
   return null;
 }
@@ -55,14 +55,34 @@ export function progressReply(offerings, works, debts, now=Date.now()) {
   return {text:cards.length?'Твои цели по предметам. Прогресс основан на принятых работах, а окончательное закрытие зависит от условий преподавателя.':'Предметы пока не назначены.',cards};
 }
 
+export function subjectClosureReply(offerings, works, debts, now=Date.now()) {
+  const summary=progressReply(offerings,works,debts,now);
+  const cards=[];
+  for (const course of summary.cards) {
+    cards.push(course);
+    const remaining=works.filter(w=>String(w.offering_id)===String(course.offeringId)&&w.access!=='history'&&!(w.result?.decision==='accepted'&&Number(w.result?.grade)!==2));
+    remaining.sort((a,b)=>Date.parse(a.due_at)-Date.parse(b.due_at));
+    for (const work of remaining) {
+      const date=work.due_at?new Date(work.due_at).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'}):'не указан';
+      const status=work.result?.decision==='submitted'?'Ожидает проверки':Date.parse(work.due_at)<now?'Просрочено — исправить и сдать':'Выполнить и сдать';
+      cards.push({title:work.title,detail:status+' · Срок: '+date,href:'#homework/assessment-'+work.id,label:'Открыть работу'});
+    }
+    for (const debt of debts.filter(d=>String(d.offering_id)===String(course.offeringId)&&!d.closed&&!remaining.some(w=>String(w.id)===String(d.assessment_id)))) {
+      cards.push({title:debt.reason,detail:'Открытая задолженность',href:debt.assessment_id?'#homework/assessment-'+debt.assessment_id:'#debts',label:'Посмотреть долг'});
+    }
+  }
+  return {text:cards.length?'План закрытия предмета по данным портала. Начни с просроченных работ, затем выполни остальные к указанным срокам. Проверь условия преподавателя и результаты проверок.':'Предметы пока не назначены.',cards};
+}
 export function marksReply(question, works) {
   const q=question.toLowerCase().replaceAll('ё','е');
   const marks=works.filter(a=>a.result?.grade!=null);
   const wanted=[[/двоек/,2],[/троек/,3],[/четверок/,4],[/пятерок/,5]].find(([p])=>p.test(q))?.[1];
   const selected=wanted?marks.filter(a=>Number(a.result.grade)===wanted):marks;
   const points=works.filter(a=>a.result?.points!=null);
-  const countText=/баллов/.test(q)?`Набрано баллов за работы: ${points.reduce((sum,a)=>sum+Number(a.result.points),0)}. Работ с баллами: ${points.length}.`:`Оценок${wanted?` «${wanted}»`:''}: ${selected.length}.`;
-  return {text:countText,cards:[{title:'Журнал работ',href:'#homework',label:'Посмотреть результаты'}]};
+  const countText=/балл/.test(q)?`Набрано баллов за работы: ${points.reduce((sum,a)=>sum+Number(a.result.points),0)}. Работ с баллами: ${points.length}.`:`Оценок${wanted?` «${wanted}»`:''}: ${selected.length}.`;
+  const records=/балл/.test(q)?points:selected;
+  const cards=records.map(a=>({title:a.title,detail:[a.course,a.result?.grade!=null?'Оценка: '+a.result.grade:'',a.result?.points!=null?'Баллы: '+a.result.points+' / '+a.max_points:'',a.result?.feedback].filter(Boolean).join(' · '),href:'#homework/assessment-'+a.id,label:'Открыть работу'}));
+  return {text:countText,cards:cards.length?cards:[{title:'Журнал работ',href:'#homework',label:'Посмотреть результаты'}]};
 }
 
 export function scheduleRange(question, now=Date.now()) {

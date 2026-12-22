@@ -3,11 +3,13 @@ import {debtMeetingQuestion,debtMeetingReply} from './debt-meeting-assistant.js'
 import {ruleRoute} from '../../server/assistant-intent.js';
 import {chatSuggestions} from './chat-suggestions.js';
 import {coordinatorReply} from './coordinator-assistant.js';
+import {portalFallback,projectHistoryQuestion,projectHistoryReply,hackathonHistoryQuestion,hackathonHistoryReply} from './portal-intent.js';
+import {moscowToday} from './study-week.js';
 import {hackathonDiscoveryQuestion,hackathonDiscoveryReply,contactQuestion,contactReply} from './assistant-discovery.js';
 import {projectQuestion,projectReply,attendanceQuestion,attendanceReply,teacherAttendanceReply} from './assistant-portal-tools.js';
 import {writingQuestion,hackathonQuestion,profileDraft,achievementReply,creditReviewReply,creditHistoryQuestion,creditHistoryReply} from './achievement-assistant.js';
 import ChatAnswer from './ChatAnswer.jsx';
-import {studentTool,progressReply,marksReply,scheduleRange,scheduleReply} from './student-tools.js';
+import {studentTool,progressReply,subjectClosureReply,marksReply,scheduleRange,scheduleReply} from './student-tools.js';
 import {requirementsQuestion,requirementsReply} from './course-requirements.js';
 import {attendanceJournalHelp,portalHelp} from './portal-help.js';
 import React,{useEffect,useRef,useState} from 'react';
@@ -27,6 +29,15 @@ export default function AssistantChat({call,me,offerings=[],onAction,request,onC
   const asksRequirements=requirementsQuestion(q);
   const adminHelp=coordinatorReply(q,me.role);
   if(adminHelp){context.current={intent:'coordinator'};setMessages(ms=>[...ms,{role:'assistant',...adminHelp}]);return;}
+  if(projectHistoryQuestion(q)){
+   context.current={intent:'project-history'};
+   const reply=projectHistoryReply(await call('applications'),q);setMessages(ms=>[...ms,{role:'assistant',...reply}]);return;
+  }
+  if(hackathonHistoryQuestion(q)){
+   context.current={intent:'hackathon-history'};
+   const reply=hackathonHistoryReply(await call('hackathons'),moscowToday(Date.now()));
+   setMessages(ms=>[...ms,{role:'assistant',...reply}]);return;
+  }
   if(creditHistoryQuestion(q,context.current)){
    const route=ruleRoute(q,subjects,course||null,context.current);
    const courseId=route.course_id||(context.current.intent==='credit-history'?context.current.course_id:null);
@@ -40,7 +51,7 @@ export default function AssistantChat({call,me,offerings=[],onAction,request,onC
    context.current={intent:'attendance',course_id:journalCourse};
    setMessages(ms=>[...ms,{role:'assistant',...journalHelp}]);return;
   }
-  if(['student','headman'].includes(me.role)&&studyPlanQuestion(q,context.current)){
+  if(['student','headman'].includes(me.role)&&!asksRequirements&&studyPlanQuestion(q,context.current)){
    const route=ruleRoute(q,subjects,course||null,context.current);
    const range=studyPlanRange(q);
    const followup=/^(?:а\s+)?(?:сегодня|завтра|на эту неделю|на следующую неделю|что потом|что дальше)(?:\s*[?!.])?$/i.test(q);
@@ -99,13 +110,20 @@ export default function AssistantChat({call,me,offerings=[],onAction,request,onC
   const resolved=route.course_id?String(route.course_id):'';
   const ids=new Set(offerings.filter(o=>!resolved||String(o.course_id)===resolved).map(o=>o.id));let reply;
   const action=staff?teacherAction(q):null;
-  if(route.intent==='requirements'){
+  if(route.intent==='requirements'&&['student','headman'].includes(me.role)){
+   const [currentOfferings,works,debts]=await Promise.all([call('offerings'),call('assessments'),call('debts')]);
+   reply=subjectClosureReply(currentOfferings.filter(o=>!resolved||String(o.course_id)===resolved),works.filter(a=>a.access!=='history'&&(!resolved||ids.has(a.offering_id))),debts);
+  }
+  else if(route.intent==='requirements'){
    reply=requirementsReply(await call('offerings'),resolved);
   }
-  else if(tool==='schedule'){
+  else if(tool==='schedule'||route.intent==='schedule'){
    const range=scheduleRange(q);
    const calendar=await call('calendar?from='+range.from+'&to='+range.to);
    reply=scheduleReply(calendar,resolved?ids:null);
+  }
+  else if(route.intent==='attendance'){
+   reply=staff?teacherAttendanceReply(await call('assistant/attendance-summary'+(resolved?'?course_id='+resolved:'')),offerings.filter(o=>me.role==='coordinator'||o.teacher_id===me.id),resolved):attendanceReply(await call('attendance'),offerings,resolved);
   }
   else if(!staff&&(['progress','marks'].includes(tool)||route.intent==='progress')){
    const [works,debts]=await Promise.all([call('assessments'),call('debts')]);
@@ -120,6 +138,7 @@ export default function AssistantChat({call,me,offerings=[],onAction,request,onC
   else if(route.intent==='materials') { /* Continue to document retrieval. */ }
   else if(staff){const summary=await call('assistant/teaching-summary');const scoped={...summary,works:summary.works.filter(a=>!resolved||ids.has(a.offering_id)),debts:summary.debts.filter(a=>!resolved||ids.has(a.offering_id))};let answer=answerTeachingQuestion(q,scoped);if(!answer.mode&&!['materials','other'].includes(route.intent))answer=answerTeachingQuestion(route.canonical_query,scoped);if(answer.mode){reply={text:answer.text,cards:answer.mode==='debts'?(answer.debts||scoped.debts).map(d=>({title:d.student,detail:d.course+' · '+d.reason,href:'#debts',label:'Долги и пересдачи'})):scoped.works.filter(a=>answer.workIds?.includes(a.id)).map(a=>({title:a.title,detail:a.course+' · на проверке: '+a.review+' · принято: '+a.accepted+(answer.mode==='works'?'\n'+a.students.filter(s=>!answer.status||(answer.status==='open'?s.decision!=='accepted':s.decision===answer.status)).map(s=>s.name+' — '+({accepted:'Принято',submitted:'На проверке',rejected:'Не сдано',revision:'На доработку',missing:'Не отправлено'}[s.decision])).join('\n'):''),href:a.href,label:'Открыть журнал'}))};}}
   else {const [works,debts]=await Promise.all([call('assessments'),call('debts')]);const scoped={works:works.filter(a=>a.access!=='history'&&(!resolved||ids.has(a.offering_id))),debts:debts.filter(a=>!resolved||ids.has(a.offering_id))};reply=studentReply(q,scoped);if(!reply&&!['materials','other'].includes(route.intent))reply=studentReply(route.canonical_query,scoped);}
+  if(!reply)reply=portalFallback(q,me.role,route.intent);
   if(!reply){const result=await call('assistant/search',{query:q,course_id:resolved||null,explain:true});const unique=new Map();for(const [index,s] of (result.sources||[]).entries()){const key=s.portal_file_id+':'+s.page;if(!unique.has(key))unique.set(key,{...s,number:index+1});}reply={text:result.mode==='model'?result.answer:unique.size?'Нашёл подходящие страницы в материалах. Открой источник по ссылке.':'Не нашёл точных сведений. Уточни предмет или название работы. Я могу показать долги, оценки, сроки и страницы материалов.',cards:[...unique.values()].map(s=>({title:(s.number<=5?'['+s.number+'] ':'')+s.title,detail:s.mime==='application/pdf'||!s.mime?'Страница '+s.page:s.filename,href:`/api/files/${s.portal_file_id}${s.mime==='application/pdf'||!s.mime?'#page='+s.page:''}`,label:'Открыть источник',external:true}))};}
   setMessages(ms=>[...ms,{role:'assistant',scope:route.course_title,...reply}]);
  }catch(err){setError(err.message);setMessages(ms=>[...ms,{role:'assistant',text:'Не удалось получить актуальные данные. Попробуй отправить вопрос ещё раз.'}]);}finally{setBusy(false);}}
