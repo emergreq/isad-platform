@@ -1,5 +1,7 @@
 import {pool,transaction} from './db.js';
-import {fail,number,text,json,instant,webUrl,offering,readAccess,notify,homeworkHistoryAccess} from './mvp-utils.js';
+import {workLink} from './submission-links.js';
+import {assessmentSubmissionFormat,contestParticipantId,contestUrl} from './contest-submission.js';
+import {fail,number,text,json,instant,offering,readAccess,notify,homeworkHistoryAccess} from './mvp-utils.js';
 const student=u=>['student','headman'].includes(u.role);
 const visible="(a.event_id IS NULL OR EXISTS(SELECT 1 FROM calendar_events e WHERE e.id=a.event_id AND e.status='published'))";
 async function getAssessment(u,id,write=false,c=pool){
@@ -35,7 +37,7 @@ export async function assessments(req,u){
  if (path === '/api/assessments' && req.method === 'GET') {
   const result = await pool.query(`
    WITH visible_work AS (
-    SELECT a.*, c.title AS course, h.session_id, s.title AS session_title, e.url AS event_url, (e.id IS NOT NULL AND e.starts_at IS NULL) AS all_day,
+    SELECT a.*, c.title AS course, h.session_id, s.title AS session_title, COALESCE(NULLIF(a.contest_url,''),e.url) AS event_url, (e.id IS NOT NULL AND e.starts_at IS NULL) AS all_day,
            s.starts_at AS session_starts_at, row_to_json(r) AS result,
            r.points AS earned_points,
            CASE WHEN ${readAccess} THEN 'current' ELSE 'history' END AS access,
@@ -72,32 +74,41 @@ export async function assessments(req,u){
  if(path==='/api/assessments'&&req.method==='POST'){
   const b=await json(req),o=await offering(u,b.offering_id,true);
   if(!['exam','test'].includes(b.kind))throw fail(400,'Выберите экзамен или контрольную');
+  const format=assessmentSubmissionFormat(b.submission_format,b.kind),contestLink=contestUrl(b.contest_url,format);
   const title=text(b.title,220),due=instant(b.due_at),max=Number(b.max_points||100);if(!Number.isFinite(max)||max<=0||max>999999)throw fail(400,'Проверьте максимальный балл');
   return transaction(async c=>{
    const e=(await c.query("INSERT INTO calendar_events(offering_id,kind,title,description,event_date,starts_at,created_by) VALUES($1,'test',$2,$3,msk_day($4::timestamptz),$4,$5) RETURNING id",[o.id,title,String(b.description||'').slice(0,6000),due,u.id])).rows[0];
    const a=(await c.query('INSERT INTO assessments(offering_id,kind,title,description,due_at,max_points,event_id,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(event_id) DO UPDATE SET kind=EXCLUDED.kind,max_points=EXCLUDED.max_points RETURNING *',[o.id,b.kind,title,String(b.description||'').slice(0,6000),due,max,e.id,u.id])).rows[0];
-   await notify(c,o.id,'assessment:'+a.id,title,'Добавлена работа','homework',a.id);return a;
+   const configured=(await c.query('UPDATE assessments SET submission_format=$2,contest_url=$3 WHERE id=$1 RETURNING *',[a.id,format,contestLink])).rows[0];
+   await notify(c,o.id,'assessment:'+a.id,title,'Добавлена работа','homework',a.id);return configured;
   });
  }
  if((m=path.match(/^\/api\/assessments\/(\d+)(?:\/(roster|submit|results))?$/))){
   const id=number(m[1]),action=m[2];
   if(req.method==='GET'&&action==='roster'){const a=await getAssessment(u,id,true);return roster(pool,a);}
   if(req.method==='PATCH'&&!action){const b=await json(req);return transaction(async c=>{
-   await c.query('SELECT id FROM assessments WHERE id=$1 FOR UPDATE',[id]);await getAssessment(u,id,true,c);
-   const max=Number(b.max_points);if(!Number.isFinite(max)||max<=0||max>999999)throw fail(400,'Проверьте максимальный балл');
+   await c.query('SELECT id FROM assessments WHERE id=$1 FOR UPDATE',[id]);const a=await getAssessment(u,id,true,c);
+   const max=Number(b.max_points??a.max_points);if(!Number.isFinite(max)||max<=0||max>999999)throw fail(400,'Проверьте максимальный балл');
    if((await c.query('SELECT 1 FROM assessment_results WHERE assessment_id=$1 AND points>$2',[id,max])).rowCount)throw fail(409,'Уже выставлены баллы выше этого максимума');
-   return (await c.query('UPDATE assessments SET max_points=$2 WHERE id=$1 RETURNING *',[id,max])).rows[0];
+   const format=assessmentSubmissionFormat(b.submission_format??a.submission_format,a.kind);
+   const link=contestUrl(b.contest_url??a.contest_url,format);
+   return (await c.query('UPDATE assessments SET max_points=$2,submission_format=$3,contest_url=$4 WHERE id=$1 RETURNING *',[id,max,format,link])).rows[0];
   });}
   if(req.method==='POST'&&action==='submit'){
-   if(!student(u))throw fail(403,'Работу сдаёт студент');const b=await json(req),answer=String(b.answer||'').trim(),link=webUrl(b.url);
-   if(answer.length>12000)throw fail(400,'Ответ слишком длинный');if(!answer&&!link)throw fail(400,'Добавьте ответ или ссылку на работу');
+   if(!student(u))throw fail(403,'Работу сдаёт студент');const b=await json(req);
    return transaction(async c=>{
-    await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[u.id]);
+    const account=(await c.query('SELECT name FROM users WHERE id=$1 FOR UPDATE',[u.id])).rows[0];
     await c.query('SELECT id FROM assessments WHERE id=$1 FOR UPDATE',[id]);
-    await getAssessment(u,id,false,c);
+    const a=await getAssessment(u,id,false,c);
+    const isContest=a.submission_format==='contest';
+    const participantId=isContest?contestParticipantId(b.contest_participant_id):null;
+    const participantName=isContest?account.name:null;
+    const answer=isContest?'':String(b.answer||'').trim(),link=isContest?'':workLink(b.url);
+    if(answer.length>12000)throw fail(400,'Ответ слишком длинный');
+    if(!isContest&&!answer&&!link)throw fail(400,'Добавьте ответ или ссылку на работу');
     const previous=(await c.query('SELECT * FROM assessment_results WHERE assessment_id=$1 AND student_id=$2 FOR UPDATE',[id,u.id])).rows[0];
     if(previous?.decision==='accepted')throw fail(409,'Работа уже принята');
-    const r=(await c.query(`INSERT INTO assessment_results(assessment_id,student_id,answer,url,submitted_at) VALUES($1,$2,$3,$4,now()) ON CONFLICT(assessment_id,student_id) DO UPDATE SET answer=EXCLUDED.answer,url=EXCLUDED.url,submitted_at=now(),decision='submitted',points=NULL,grade=NULL,feedback='',reviewed_by=NULL,reviewed_at=NULL,version=assessment_results.version+1 RETURNING *`,[id,u.id,answer,link])).rows[0];
+    const r=(await c.query(`INSERT INTO assessment_results(assessment_id,student_id,answer,url,submitted_at,contest_participant_id,contest_participant_name) VALUES($1,$2,$3,$4,now(),$5,$6) ON CONFLICT(assessment_id,student_id) DO UPDATE SET answer=EXCLUDED.answer,url=EXCLUDED.url,contest_participant_id=EXCLUDED.contest_participant_id,contest_participant_name=EXCLUDED.contest_participant_name,submitted_at=now(),decision='submitted',points=NULL,grade=NULL,feedback='',reviewed_by=NULL,reviewed_at=NULL,version=assessment_results.version+1 RETURNING *`,[id,u.id,answer,link,participantId,participantName])).rows[0];
     await c.query("INSERT INTO assessment_history(assessment_id,student_id,actor_id,action,snapshot) VALUES($1,$2,$2,'submit',$3)",[id,u.id,JSON.stringify({before:previous||null,after:r})]);return r;
    });
   }

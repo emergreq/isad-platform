@@ -8,6 +8,14 @@ export const topics=[
  {key:'mobile',label:'Мобильные приложения',aliases:['мобильн','android','ios','flutter','swift','kotlin']},
  {key:'design',label:'Дизайн',aliases:['дизайн','design','ux','ui','figma']},
  {key:'security',label:'Информационная безопасность',aliases:['безопасност','security','ctf','пентест']},
+ {key:'devops',label:'DevOps / Cloud',aliases:['devops','cloud','kubernetes','docker','ci/cd','infrastructure']},
+ {key:'data_engineering',label:'Инженерия данных',aliases:['data engineering','data engineer','etl','airflow','kafka']},
+ {key:'robotics',label:'Робототехника и IoT',aliases:['робот','iot','arduino','embedded','умный дом']},
+ {key:'games',label:'Игры и графика',aliases:['gamedev','game dev','unity','unreal','игр','график']},
+ {key:'research',label:'Наука и исследования',aliases:['исследован','research','science','научн']},
+ {key:'education',label:'EdTech',aliases:['edtech','образован','учебн','обучение']},
+ {key:'fintech',label:'FinTech',aliases:['fintech','финтех','финанс','банк']},
+ {key:'automation',label:'Автоматизация и агенты',aliases:['автоматизац','automation','агент','agent','оркестрац']},
 ];
 export const roles=[
  {key:'ml_engineer',label:'ML-инженер',aliases:['ml engineer','ml инженер','ml разработчик','machine learning','машинн','нейросет','mlops']},
@@ -19,6 +27,17 @@ export const roles=[
  {key:'designer',label:'Дизайнер',aliases:['дизайн','design','ux','ui','figma']},
  {key:'qa',label:'Тестировщик',aliases:['тестиров','qa','testing']},
  {key:'pm',label:'Менеджер проекта',aliases:['менеджер','project manager','product manager','pm']},
+ {key:'fullstack',label:'Fullstack-разработчик',aliases:['fullstack','full stack','фулстек']},
+ {key:'devops',label:'DevOps-инженер',aliases:['devops','sre','infrastructure','kubernetes']},
+ {key:'mlops',label:'MLOps-инженер',aliases:['mlops','model deployment','llmops']},
+ {key:'llm',label:'LLM-инженер',aliases:['llm engineer','llm инженер','rag','prompt engineer']},
+ {key:'data_engineer',label:'Data Engineer',aliases:['data engineer','инженер данных','etl']},
+ {key:'security',label:'Инженер безопасности',aliases:['security engineer','пентест','безопасност','ctf']},
+ {key:'system_analyst',label:'Системный аналитик',aliases:['system analyst','системный аналитик']},
+ {key:'product',label:'Product Manager',aliases:['product manager','продакт','product owner']},
+ {key:'researcher',label:'Исследователь',aliases:['researcher','исследователь','research engineer']},
+ {key:'embedded',label:'Embedded / IoT-разработчик',aliases:['embedded','iot','микроконтроллер']},
+ {key:'gamedev',label:'Game Developer',aliases:['gamedev','game developer','unity','unreal']},
 ];
 const norm=s=>' '+(String(s).toLowerCase().replace(/ё/g,'е').match(/[\p{L}\p{N}]+/gu)||[]).join(' ')+' ';
 function matches(text,option){const content=norm(text);return option.aliases.some(a=>{const value=norm(a).trim();return content.includes(' '+value+(value.length<=3?' ':''));});}
@@ -48,7 +67,7 @@ export async function projectInterestRoute(req,u){
  }
  if(req.method==='PUT'){
   const b=await json(req);
-  const validate=(values,options)=>{if(!Array.isArray(values)||values.length>20||values.some(v=>!options.some(o=>o.key===v)))throw fail(400,'Выберите значения из списка');return [...new Set(values)];};
+  const validate=(values,options)=>{if(!Array.isArray(values)||values.length>options.length||values.some(v=>!options.some(o=>o.key===v)))throw fail(400,'Выберите значения из списка');return [...new Set(values)];};
   const selectedTopics=validate(b.topics,topics),selectedRoles=validate(b.roles,roles);
   if(typeof b.enabled!=='boolean')throw fail(400,'Выберите режим уведомлений');
   if(b.enabled&&!selectedTopics.length&&!selectedRoles.length)throw fail(400,'Выберите направление или роль');

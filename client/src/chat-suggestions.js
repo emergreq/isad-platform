@@ -1,9 +1,12 @@
 const studentSuggestions=[
   ['Когда ближайший дедлайн?','срок сдача когда дедлайн домашка'],
+  ['Составь план на неделю','план неделю сегодня завтра задания что делать'],
   ['Мои задолженности','долги пересдачи задолженность'],
+  ['Когда я записана на сдачу долгов?','запись записан записалась день сдачи долгов пересдача дата'],
+  ['Как записаться на сдачу долгов?','долги день сдачи записаться запись места'],
   ['Какие у меня двойки?','оценка оценки баллы результат двойка'],
   ['Как закрыться по предмету?','закрыться закрыть закрытие предмет зачёт требования условия'],
-  ['Мой прогресс','прогресс осталось работы'],
+  ['Мой прогресс','прогресс цель закрытие осталось работы'],
   ['Подбери мне проект','проект команда роль ml python вакансия навыки'],
   ['Сколько у меня пропусков?','пропуск посещаемость отсутствовал опоздание пары'],
   ['Как оформить достижение?','хакатон победа приз кейс зачёт заявка'],
@@ -24,8 +27,9 @@ const teacherSuggestions=[
 ];
 const words=value=>(String(value).toLowerCase().replaceAll('ё','е').match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>w.length>=2);
 const ignored=new Set(['как','мне','меня','мой','мои','какие','какой','хочу','помоги','уже','что','сколько','есть','могу']);
-export function chatSuggestions(question,staff){
- const list=staff?teacherSuggestions:studentSuggestions;
+export function chatSuggestions(question,staff,headman=false){
+ const journalSuggestion=['Как поставить посещаемость?','посещаемость отметка журнал староста поставить проставить присутствие'];
+ const list=staff?[journalSuggestion,...teacherSuggestions]:headman?[journalSuggestion,...studentSuggestions]:studentSuggestions;
  const input=words(question).filter(w=>!ignored.has(w));
  if(!question.trim())return [];
  if(!input.length)return list.slice(0,3).map(([label])=>label);

@@ -1,4 +1,5 @@
 import {chatSuggestions} from '../client/src/chat-suggestions.js';
+import {attendanceJournalHelp} from '../client/src/portal-help.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {recommendProjects} from '../server/project-recommendations.js';
@@ -55,4 +56,16 @@ test('suggestions are compact and role-specific',()=>{
 test('teacher attendance summary uses only owned offerings passed to the view',()=>{
   const result=teacherAttendanceReply([{offering_id:1,name:'Студент',absent:2,excused:1,late:1},{offering_id:2,name:'Другая группа',absent:5,excused:0,late:0}],[{id:1,course_id:5,title:'Базы данных'}],5);
   assert.equal(result.cards.length,1);assert.match(result.cards[0].detail,/Пропусков всего: 3/);assert.doesNotMatch(result.cards[0].detail,/Другая группа/);
+});
+test('attendance marking routes headmen to their journal while students see personal attendance',()=>{
+  const reply=attendanceJournalHelp('хочу поставить посещаемость я староста','headman',3);
+  assert.match(reply.text,/своей группы/);
+  assert.equal(attendanceJournalHelp('я староста помоги проставить посещаеомсть','headman').cards[0].href,'#attendance');
+  assert.equal(reply.cards[0].href,'#attendance?course=3');
+  assert.equal(reply.cards[0].label,'Открыть журнал');
+  assert.equal(attendanceJournalHelp('Сколько у меня пропусков?','headman'),null);
+  assert.equal(attendanceJournalHelp('Как проставить посещаемость?','teacher').cards[0].label,'Открыть журнал');
+  assert.equal(attendanceJournalHelp('Я староста, могу поставить посещаемость?','student').cards[0].label,'Посмотреть посещаемость');
+  assert.ok(chatSuggestions('посещаемость',false,true).includes('Как поставить посещаемость?'));
+  assert.ok(!chatSuggestions('посещаемость',false).includes('Как поставить посещаемость?'));
 });

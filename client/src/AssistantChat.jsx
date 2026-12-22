@@ -1,24 +1,65 @@
+import {studyPlanQuestion,studyPlanRange,studyPlanReply} from './study-plan.js';
+import {debtMeetingQuestion,debtMeetingReply} from './debt-meeting-assistant.js';
+import {ruleRoute} from '../../server/assistant-intent.js';
 import {chatSuggestions} from './chat-suggestions.js';
+import {hackathonDiscoveryQuestion,hackathonDiscoveryReply,contactQuestion,contactReply} from './assistant-discovery.js';
 import {projectQuestion,projectReply,attendanceQuestion,attendanceReply,teacherAttendanceReply} from './assistant-portal-tools.js';
 import {writingQuestion,hackathonQuestion,profileDraft,achievementReply,creditReviewReply} from './achievement-assistant.js';
 import ChatAnswer from './ChatAnswer.jsx';
 import {studentTool,progressReply,marksReply,scheduleRange,scheduleReply} from './student-tools.js';
 import {requirementsQuestion,requirementsReply} from './course-requirements.js';
-import {portalHelp} from './portal-help.js';
+import {attendanceJournalHelp,portalHelp} from './portal-help.js';
 import React,{useEffect,useRef,useState} from 'react';
 import {answerTeachingQuestion} from './teaching-question.js';
 import {teacherAction,teacherActionReply} from './teacher-chat-actions.js';
 import {studentReply} from './student-reply.js';
-export default function AssistantChat({call,me,offerings=[],onAction,request}){
+export default function AssistantChat({call,me,offerings=[],onAction,request,onChanged}){
  const staff=['teacher','coordinator'].includes(me.role);
  const [messages,setMessages]=useState([{role:'assistant',text:staff?'Привет! Что проверить, кто сдал работу или у кого остались долги?':'Привет! Помогу посмотреть долги, оценки, сроки и найти учебные материалы.'}]),[question,setQuestion]=useState(''),[course,setCourse]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const suggestions=chatSuggestions(question,staff);
+ const suggestions=chatSuggestions(question,staff,me.role==='headman');
+ const [bookings,setBookings]=useState({});
  const log=useRef(null),context=useRef({}), handledRequest=useRef(null);
  const subjects=[...new Map(offerings.map(o=>[String(o.course_id),{id:String(o.course_id),title:o.course||o.title}])).values()];
  useEffect(()=>{const el=log.current;if(el)el.scrollTop=el.scrollHeight;},[messages,busy]);
  async function send(e,prompt){e?.preventDefault();const q=String(prompt??question).trim();if(!q||busy)return;setQuestion('');setError('');setBusy(true);setMessages(ms=>[...ms,{role:'user',text:q}]);
  try{
   const asksRequirements=requirementsQuestion(q);
+  const journalCourse=ruleRoute(q,subjects,course||null,context.current).course_id;
+  const journalHelp=attendanceJournalHelp(q,me.role,journalCourse);
+  if(journalHelp){
+   context.current={intent:'attendance',course_id:journalCourse};
+   setMessages(ms=>[...ms,{role:'assistant',...journalHelp}]);return;
+  }
+  if(['student','headman'].includes(me.role)&&studyPlanQuestion(q,context.current)){
+   const route=ruleRoute(q,subjects,course||null,context.current);
+   const range=studyPlanRange(q);
+   const followup=/^(?:а\s+)?(?:сегодня|завтра|на эту неделю|на следующую неделю|что потом|что дальше)(?:\s*[?!.])?$/i.test(q);
+   const courseId=route.course_id||(!course&&followup&&context.current.intent==='study-plan'?context.current.course_id:null);
+   context.current={intent:'study-plan',course_id:courseId};
+   const [works,debts,registrations,calendar,schedule]=await Promise.all([call('assessments'),call('debts'),call('registrations'),call('calendar?from='+range.from+'&to='+range.to),call('schedule')]);
+   const reply=studyPlanReply(range,{works,debts,registrations,calendar,schedule,offerings,courseId});
+   setMessages(ms=>[...ms,{role:'assistant',...reply}]);return;
+  }
+  if(['student','headman'].includes(me.role)&&debtMeetingQuestion(q,context.current)){
+   const route=ruleRoute(q,subjects,course||null,context.current);
+   const selected=route.course_id||(!course&&context.current.intent==='debt-meetings'?context.current.course_id:null);
+   context.current={intent:'debt-meetings',course_id:selected};
+   const allowed=new Set(offerings.filter(o=>!selected||String(o.course_id)===String(selected)).map(o=>String(o.id)));
+   const [registrations,debts,meetings]=await Promise.all([call('registrations'),call('debts'),call('retakes')]);
+   const scope=rows=>rows.filter(row=>!selected||allowed.has(String(row.offering_id)));
+   setMessages(ms=>[...ms,{role:'assistant',...debtMeetingReply(q,{registrations:scope(registrations),debts:scope(debts),meetings:scope(meetings),offerings})}]);return;
+  }
+  if(hackathonDiscoveryQuestion(q,context.current)){
+   context.current={intent:'hackathon-discovery'};
+   const reply=hackathonDiscoveryReply(await call('hackathons'));
+   setMessages(ms=>[...ms,{role:'assistant',...reply}]);return;
+  }
+  if(contactQuestion(q)){
+   const route=ruleRoute(q,subjects,course||null,context.current);
+   const reply=contactReply(await call('contacts'),await call('offerings'),route.course_id,q);
+   context.current={intent:'contacts',course_id:route.course_id};
+   setMessages(ms=>[...ms,{role:'assistant',...reply}]);return;
+  }
   if(!asksRequirements&&(projectQuestion(q)||context.current.intent==='projects'&&/^(?:а |а если |по |на |хочу )/i.test(q)&&!attendanceQuestion(q)&&!hackathonQuestion(q)&&!writingQuestion(q))){
    context.current={intent:'projects'};
    const result=await call('assistant/projects',{query:q});
@@ -59,7 +100,7 @@ export default function AssistantChat({call,me,offerings=[],onAction,request}){
   else if(!staff&&(['progress','marks'].includes(tool)||route.intent==='progress')){
    const [works,debts]=await Promise.all([call('assessments'),call('debts')]);
    const scoped=works.filter(a=>a.access!=='history'&&(!resolved||ids.has(a.offering_id)));
-   reply=tool==='marks'?marksReply(q,scoped):progressReply(offerings.filter(o=>!resolved||ids.has(o.id)),scoped,debts);
+   reply=tool==='marks'?marksReply(q,scoped):progressReply((await call('offerings')).filter(o=>!resolved||String(o.course_id)===resolved),scoped,debts);
   }
   else if(action){
    const summary=['newHomework','newCoursework','newAnnouncement'].includes(action.type)?null:await call('assistant/teaching-summary');
@@ -72,6 +113,18 @@ export default function AssistantChat({call,me,offerings=[],onAction,request}){
   if(!reply){const result=await call('assistant/search',{query:q,course_id:resolved||null,explain:true});const unique=new Map();for(const [index,s] of (result.sources||[]).entries()){const key=s.portal_file_id+':'+s.page;if(!unique.has(key))unique.set(key,{...s,number:index+1});}reply={text:result.mode==='model'?result.answer:unique.size?'Нашёл подходящие страницы в материалах. Открой источник по ссылке.':'Не нашёл точных сведений. Уточни предмет или название работы. Я могу показать долги, оценки, сроки и страницы материалов.',cards:[...unique.values()].map(s=>({title:(s.number<=5?'['+s.number+'] ':'')+s.title,detail:s.mime==='application/pdf'||!s.mime?'Страница '+s.page:s.filename,href:`/api/files/${s.portal_file_id}${s.mime==='application/pdf'||!s.mime?'#page='+s.page:''}`,label:'Открыть источник',external:true}))};}
   setMessages(ms=>[...ms,{role:'assistant',scope:route.course_title,...reply}]);
  }catch(err){setError(err.message);setMessages(ms=>[...ms,{role:'assistant',text:'Не удалось получить актуальные данные. Попробуй отправить вопрос ещё раз.'}]);}finally{setBusy(false);}}
+ async function book(card){
+  if(!card.booking||busy)return;
+  const {retakeId,debtId}=card.booking,key=retakeId+':'+debtId;
+  if(bookings[key])return;
+  setBusy(true);setError('');
+  try{await call('retakes/'+retakeId+'/register',{debt_id:debtId});
+   setBookings(state=>({...state,[key]:true}));
+   setMessages(ms=>[...ms,{role:'assistant',text:'Запись подтверждена. Дата и место встречи указаны ниже.',cards:[{...card,booking:null,title:'Вы записаны',label:'Открыть встречу'}]}]);
+   await onChanged?.();
+  }catch(e){setMessages(ms=>[...ms,{role:'assistant',text:e.message||'Не удалось записаться. Проверь доступность встречи.'}]);}
+  finally{setBusy(false);}
+ }
  useEffect(()=>{if(request?.id&&request.id!==handledRequest.current&&!busy){handledRequest.current=request.id;send(null,request.question);}},[request?.id,busy]);
- return <section className="assistant-chat"><div className="chat-controls"><label>Предмет<select value={course} disabled={busy} onChange={e=>setCourse(e.target.value)}><option value="">Определять по вопросу</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}</select></label></div><div className="chat-log" ref={log} role="log" aria-label="Переписка с помощником" aria-live="polite">{messages.map((m,i)=><div key={i} className={'chat-message chat-'+m.role}>{m.scope&&<small className="chat-scope">{m.scope}</small>}{m.role==='assistant'?<ChatAnswer text={m.text}/>:<p>{m.text}</p>}{m.action&&onAction&&<button type="button" className="soft" onClick={()=>onAction(m.action)}>{({newCoursework:'Открыть форму курсовой',newAnnouncement:'Открыть форму анонса',newHomework:'Открыть форму задания'})[m.action.type]}</button>}{m.cards?.length>0&&<div className="chat-sources">{m.cards.map((c,n)=><article key={n}><b>{c.title}</b>{c.progress?.total>0&&<progress value={c.progress.value} max={c.progress.total} aria-label={'Принято работ: '+c.progress.value+' из '+c.progress.total}/>}{c.detail&&<p>{c.detail}</p>}<a href={c.href} {...(c.external?{target:'_blank',rel:'noreferrer'}:{})}>{c.label} →</a></article>)}</div>}</div>)}{busy&&<p className="chat-wait" role="status">Смотрю данные…</p>}</div>{!busy&&suggestions.length>0&&<div className="chat-prompts chat-suggestions" aria-label="Подсказки вопросов">{suggestions.map(q=><button type="button" key={q} onClick={()=>{setQuestion(q);document.getElementById('assistant-question')?.focus();}}>{q}</button>)}</div>}<form className="chat-composer" onSubmit={send}><label className="sr-only" htmlFor="assistant-question">Сообщение помощнику</label><textarea id="assistant-question" placeholder="Напиши вопрос…" rows="2" value={question} onChange={e=>setQuestion(e.target.value)} maxLength={1500} required onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(e);}}}/><button className="primary" disabled={busy||!question.trim()}>Отправить</button></form>{error&&<p className="error" role="alert">{error}</p>}</section>;
+ return <section className="assistant-chat"><div className="chat-controls"><label>Предмет<select value={course} disabled={busy} onChange={e=>setCourse(e.target.value)}><option value="">Определять по вопросу</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}</select></label></div><div className="chat-log" ref={log} role="log" aria-label="Переписка с помощником" aria-live="polite">{messages.map((m,i)=><div key={i} className={'chat-message chat-'+m.role}>{m.scope&&<small className="chat-scope">{m.scope}</small>}{m.role==='assistant'?<ChatAnswer text={m.text}/>:<p>{m.text}</p>}{m.action&&onAction&&<button type="button" className="soft" onClick={()=>onAction(m.action)}>{({newCoursework:'Открыть форму курсовой',newAnnouncement:'Открыть форму анонса',newHomework:'Открыть форму задания'})[m.action.type]}</button>}{m.cards?.length>0&&<div className="chat-sources">{m.cards.map((c,n)=><article key={n}><b>{c.title}</b>{c.progress?.total>0&&<progress value={c.progress.value} max={c.progress.total} aria-label={'Принято работ: '+c.progress.value+' из '+c.progress.total}/>}{c.goal&&<div className="assistant-goal">{c.goal}</div>}{c.checkpoints?.length>0&&<ul className="assistant-checkpoints">{c.checkpoints.map(step=><li key={step.label}><span>{step.value===step.total?"✓":step.value>0?"◐":"○"} {step.label}</span><strong>{step.value}/{step.total}</strong></li>)}</ul>}{c.detail&&<p>{c.detail}</p>}<a href={c.href} {...(c.external?{target:'_blank',rel:'noreferrer'}:{})}>{c.label} →</a>{c.booking&&<button className="primary assistant-booking" disabled={busy||!!bookings[c.booking.retakeId+':'+c.booking.debtId]} onClick={()=>book(c)}>{bookings[c.booking.retakeId+':'+c.booking.debtId]?'Вы записаны':'Записаться'}</button>}</article>)}</div>}</div>)}{busy&&<p className="chat-wait" role="status">Смотрю данные…</p>}</div>{!busy&&suggestions.length>0&&<div className="chat-prompts chat-suggestions" aria-label="Подсказки вопросов">{suggestions.map(q=><button type="button" key={q} onClick={()=>{setQuestion(q);document.getElementById('assistant-question')?.focus();}}>{q}</button>)}</div>}<form className="chat-composer" onSubmit={send}><textarea id="assistant-question" aria-label="Сообщение помощнику" placeholder="Напиши вопрос…" rows="2" value={question} onChange={e=>setQuestion(e.target.value)} maxLength={1500} required onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(e);}}}/><button className="primary" disabled={busy||!question.trim()}>Отправить</button></form>{error&&<p className="error" role="alert">{error}</p>}</section>;
 }

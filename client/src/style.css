@@ -2059,8 +2059,7 @@ footer { color: #52617a; font-size: 9px; }
   color: #fff;
   border-color: #0649e8;
 }
-.assessment-history-switch button:focus-visible,
-.assessment-overdue-filter input:focus-visible {
+.assessment-history-switch button:focus-visible {
   outline: 3px solid #95baff;
   outline-offset: 2px;
 }
@@ -2110,25 +2109,6 @@ footer { color: #52617a; font-size: 9px; }
 .assessment-period .study-week-nav {
   margin: 0;
 }
-.assessment-overdue-filter {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  color: #25436f;
-  font-size: 13px;
-  line-height: 1.4;
-  cursor: pointer;
-}
-.assessment-overdue-filter input[type=checkbox] {
-  width: 16px;
-  height: 16px;
-  min-height: 0;
-  padding: 0;
-  margin: 0;
-  flex: 0 0 16px;
-  accent-color: #0649e8;
-}
 @media (max-width: 560px) {
   .assessment-points { padding: 14px; }
   .assessment-points li { flex-wrap: wrap; gap: 4px 12px; }
@@ -2160,3 +2140,175 @@ footer { color: #52617a; font-size: 9px; }
 }
 .assessment-points-works a { color: #0649e8; text-decoration: none; }
 .assessment-points-works small { display: block; color: #526a8d; font-size: 11px; }
+.assistant-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  max-width: 100%;
+  padding: 9px 15px;
+  border: 1px solid #bcd2fd;
+  border-radius: 12px;
+  background: #eaf2ff;
+  color: #0845c9;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: background .16s, border-color .16s, box-shadow .16s;
+}
+.assistant-action::before {
+  content: '✦';
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 8px;
+  background: #0752e8;
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+}
+.assistant-action:hover {
+  background: #dceaff;
+  border-color: #85acf8;
+  box-shadow: 0 3px 9px #164dcc15;
+}
+.assistant-action:focus-visible {
+  outline: 3px solid #86b6ff;
+  outline-offset: 2px;
+}
+.assistant-action:active {
+  background: #d2e2fd;
+}
+.assistant-goal {
+  margin: 10px 0 6px;
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: #eaf2ff;
+  color: #0845c9;
+  font-size: 12px;
+  font-weight: 600;
+}
+.assistant-checkpoints {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+}
+.assistant-checkpoints li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 0;
+  color: #35537c;
+  font-size: 12px;
+}
+.assistant-checkpoints li + li { border-top: 1px solid #e7eef9; }
+.assistant-checkpoints strong { color: #102850; }
+
+/* Assessment controls and card spacing integrated from db-improvements. */
+.assessment-book {
+  font-family: var(--body);
+  font-size: 14px;
+  color: #102452;
+}
+.assessment-history-switch.assessment-access-tabs {
+  gap: 20px;
+  border-bottom: 1px solid #dce4f1;
+  margin-bottom: 16px;
+}
+.assessment-access-tabs button {
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: #52617a;
+  font-size: 14px;
+  font-weight: 500;
+}
+.assessment-access-tabs button[aria-pressed="true"] {
+  border-color: #0649e8;
+  background: transparent;
+  color: #0649e8;
+  font-weight: 600;
+}
+.assessment-controls {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  margin-bottom: 20px;
+  border: 1px solid #dce4f1;
+  border-radius: 14px;
+  background: #fff;
+}
+.assessment-controls .assessment-tabs,
+.assessment-controls .study-week-nav,
+.assessment-controls .assessment-period,
+.assessment-controls .calendar-search {
+  margin: 0;
+}
+.assessment-controls .assessment-tabs [role="tab"] {
+  font-size: 14px;
+  font-weight: 500;
+  padding: 10px 14px;
+  color: #354d72;
+  background: #f4f7fc;
+  border-color: #dce4f1;
+  box-shadow: none;
+}
+.assessment-controls .assessment-tabs [aria-selected="true"] {
+  background: #0649e8;
+  color: #fff;
+  border-color: #0649e8;
+}
+.assessment-controls .calendar-search {
+  color: #52617a;
+  gap: 4px;
+}
+.assessment-book .assessment-list.cards {
+  margin-top: 0;
+  gap: 12px;
+}
+.assessment-book .assessment-list > article {
+  padding: 18px 20px;
+}
+.assessment-book .assessment-list .meta {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #52617a;
+}
+.assessment-book .assessment-list h3 {
+  font: 600 17px/1.45 var(--body);
+  margin: 8px 0;
+}
+.assessment-book .assessment-list p {
+  margin: 6px 0;
+  line-height: 1.55;
+  font-size: 14px;
+  color: #354d72;
+}
+.assessment-book .assessment-list p b {
+  font-weight: 600;
+}
+.assessment-book .assessment-list .toolbar {
+  margin: 14px 0 0;
+}
+.assessment-book .assessment-list .toolbar .primary {
+  font-size: 14px;
+  font-weight: 500;
+}
+.assessment-book .assessment-list .toolbar .link,
+.assessment-book .assessment-category .empty {
+  font-size: 13px;
+}
+.study-week-nav > .week-current {
+  font: 400 12px/1.5 var(--body);
+  color: #52617a;
+}

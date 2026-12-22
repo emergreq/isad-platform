@@ -5,12 +5,15 @@ import {tasksForSession,deadlineTarget} from './session-tasks.js';
 import WeekNavigation from './WeekNavigation.jsx';
 import {weekRange} from './study-week.js';
 import {matchesSubject} from './subject-filter.js';
-import StudentAttendance from './StudentAttendance.jsx';
+import AttendancePage from './AttendancePage.jsx';
 import AssessmentBook from './AssessmentBook.jsx';
 import FormDialog from './FormDialog.jsx';
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import {progressReply} from "./student-tools.js";
+import CourseGoal from "./CourseGoal.jsx";
+import StudyProgress from "./StudyProgress.jsx";
 import MvpPages from "./MvpPages.jsx";
 import TodaySchedule from "./TodaySchedule.jsx";
 import Schedule from "./StudySchedule.jsx";
@@ -18,13 +21,14 @@ import ProjectInterests from "./ProjectInterests.jsx";
 import {StudentDebts} from "./RetakeDays.jsx";
 import DebtManager from "./DebtManager.jsx";
 import CourseworkPanel, {CourseworkForm} from "./CourseworkPanel.jsx";
-import Journal from "./AttendanceJournal.jsx";
+
 import CourseRequirements,{assessmentNames} from "./CourseRequirements.jsx";
 import TeacherManagement from "./TeacherManagement.jsx";
 import CurationPage from "./CurationPage.jsx";
 import ProjectApplicationDialog from './ProjectApplicationDialog.jsx';
 import {teachingGroupLabel} from './teaching-groups.js';
 import {currentRoute,useDeepFocus} from "./navigation.js";
+import "./portal-design.css";
 const menu = [
   ["home", "Главная", "◫"],
   ["calendar", "Календарь", "▦"],
@@ -113,7 +117,7 @@ function Form({ title, fields, onSubmit, submit = "Сохранить", onClose 
         }}
       >
         <div className="form-grid">
-          {fields.map((f) => (
+          {fields.filter(f=>!f.visibleWhen||f.visibleWhen(values)).map((f) => (
             <label key={f.name}>
               {f.label}
               {f.options ? (
@@ -228,7 +232,14 @@ function App() {
   const [weeklyOverview,setWeeklyOverview]=useState(null);
   useEffect(()=>{if(!me)return;let active=true;const range=weekRange(studyWeek);setWeeklyOverview(null);api(`study-overview?from=${range.from}&to=${range.to}`).then(value=>{if(active)setWeeklyOverview(value);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[studyWeek,me?.id,data['study-overview']?.as_of]);
   const [subjectFilter,setSubjectFilter]=useState('');
-  useEffect(()=>{try{setSubjectFilter(localStorage.getItem('isad.subject.'+me?.id)||'');}catch{setSubjectFilter('');}},[me?.id]);
+  const [projectQuery,setProjectQuery]=useState('');
+  const [openedApplication,setOpenedApplication]=useState(null);
+  const projectApplicationsView=page==="projects"&&currentRoute().focus==="applications";
+  const [openedProject,setOpenedProject]=useState(()=>currentRoute().page==='projects'&&/^project-\d+$/.test(currentRoute().focus)?Number(currentRoute().focus.slice(8)):null);
+  const [projectRole,setProjectRole]=useState('');
+  const [projectStack,setProjectStack]=useState('');
+  const [projectAvailability,setProjectAvailability]=useState('all');
+  useEffect(()=>{try{setSubjectFilter(currentRoute().subject||localStorage.getItem('isad.subject.'+me?.id)||'');}catch{setSubjectFilter('');}},[me?.id]);
   const chooseSubject=value=>{setSubjectFilter(value);try{localStorage.setItem('isad.subject.'+me.id,value);}catch{}};
   const [requirements,setRequirements]=useState(null);
   const [assistantOpen,setAssistantOpen]=useState(false);
@@ -236,7 +247,7 @@ function App() {
   const askAssistant=question=>{setAssistantOpen(true);setAssistantRequest({id:Date.now()+Math.random(),owner:me.id,question});};
   useEffect(()=>{if(page==='assistant')setAssistantOpen(true);},[page]);
   const [projectApplication,setProjectApplication]=useState(null);
-  useEffect(()=>{if(page!=='projects')setProjectApplication(null);},[page]);
+  useEffect(()=>{if(page!=='projects'){setProjectApplication(null);setOpenedApplication(null);}},[page]);
   const searchRef = useRef(null);
   const [routeKey,setRouteKey]=useState(location.hash);
   useDeepFocus(data.projects,routeKey);
@@ -249,7 +260,7 @@ function App() {
     const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);
     return()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[me?.id]);
-  useEffect(()=>{const changed=()=>{const route=currentRoute();setPage((menu.some(x=>x[0]===route.page)||['homework','admin','curation','notifications'].includes(route.page))?route.page:'home');setRouteKey(location.hash);setRequirements(null);setEditor(null);setQuery('');if(route.page==='home')api('offerings').then(offerings=>setData(d=>({...d,offerings}))).catch(()=>{});if(route.page==='projects')api('projects').then(projects=>setData(d=>({...d,projects}))).catch(()=>{});if(route.page==='sessions')api('schedule').then(schedule=>setData(d=>({...d,schedule}))).catch(()=>{});};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
+  useEffect(()=>{const changed=()=>{const route=currentRoute();setOpenedApplication(null);setOpenedProject(route.page==='projects'&&/^project-\d+$/.test(route.focus)?Number(route.focus.slice(8)):null);if(route.subject)setSubjectFilter(route.subject);setPage((menu.some(x=>x[0]===route.page)||['homework','admin','curation','notifications'].includes(route.page))?route.page:'home');setRouteKey(location.hash);setRequirements(null);setEditor(null);setQuery('');if(route.page==='home')api('offerings').then(offerings=>setData(d=>({...d,offerings}))).catch(()=>{});if(route.page==='projects')api('projects').then(projects=>setData(d=>({...d,projects}))).catch(()=>{});if(route.page==='sessions')api('schedule').then(schedule=>setData(d=>({...d,schedule}))).catch(()=>{});};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
   useEffect(() => {
     const handleKey = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -334,13 +345,15 @@ function App() {
     if (!staff) return;
     const allowed = offerings.filter((offering) => draft.fromChat
       ? !draft.courseId || String(offering.course_id) === draft.courseId
-      : matchesSubject({offering_id:offering.id,course:offering.title},subjectFilter,offerings));
+      : matchesSubject({offering_id:offering.id,course:offering.title},draft.subjectFilter??subjectFilter,offerings));
     const sessions = (data.sessions || []).filter((session) =>
       allowed.some((offering) => offering.id === session.offering_id));
     edit("Новое домашнее задание", [
       {name:"session_id",label:"Занятие",options:sessions.map((session) =>
         option(session.id, `${session.title} · ${date(session.starts_at)}`))},
       field("title", "Название"),
+      {name:"submission_format",label:"Тип сдачи",options:[option("standard","Обычная работа"),option("contest","Контест")],value:"standard"},
+      {...field("contest_url","Ссылка на контест (HTTPS)","url"),required:false,visibleWhen:values=>values.submission_format==="contest"},
       field("description", "Описание", "textarea"),
       draft.fromChat
         ? {...field("due_at", "Срок (МСК)", "datetime-local", draft.date ? draft.date + "T23:59" : ""), moscowTime:true}
@@ -372,7 +385,21 @@ function App() {
     location.hash=id; setPage(id); setRequirements(null); setEditor(null); setError(""); setQuery(""); setMaterialCourse("");
   };
   const courses = [...new Map((data.offerings || []).map(x => [x.title, x])).values()];
+  const goalCards = ["student","headman"].includes(me?.role)
+    ? progressReply(data.offerings||[],data.assessments||[],data.debts||[]).cards : [];
+
   const railDeadlines = weeklyOverview?.deadlines || [];
+  const projects=data.projects||[];
+  const selectedProject=projects.find(p=>p.id===openedProject);
+  const projectRoles=[...new Set(projects.flatMap(p=>p.roles.map(r=>r.title)))].sort();
+  const projectStacks=[...new Set(projects.flatMap(p=>p.roles.flatMap(r=>String(r.skills||'').split(/[,;·]/).map(s=>s.trim()).filter(Boolean))))].sort();
+  const visibleProjects=projects.filter(p=>{
+    const matches=(value,query)=>String(value||'').toLocaleLowerCase('ru').includes(query.trim().toLocaleLowerCase('ru'));
+    const searchText=[p.title,p.description,p.owner,...p.roles.flatMap(r=>[r.title,r.skills])].join(' ');
+    if(!matches(searchText,projectQuery))return false;
+    if(!projectRole&&!projectStack&&projectAvailability==='all')return true;
+    return p.roles.some(r=>(!projectRole||r.title===projectRole)&&(!projectStack||String(r.skills||'').split(/[,;·]/).map(s=>s.trim()).includes(projectStack))&&(projectAvailability==='all'||Number(r.booked||0)<Number(r.capacity)));
+  });
   const pending = (data.homework || []).filter(x => x.access === "current" && !x.done).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
   const unreadNotifications = (data.notifications || []).filter(x => !x.read_at).length;
   const searchRows = query.trim() ? [
@@ -405,7 +432,7 @@ function App() {
   const title =
     page === "homework" ? "Календарь" : page === "curation" ? "Мои группы" : page === "admin" ? "Управление" : page === "notifications" ? "Уведомления" : menu.find((x) => x[0] === page)?.[1];
   return (
-    <div className="layout">
+    <div className="layout portal-layout">
       <a className="skip-link" href="#main-content">Перейти к содержимому</a>
       <aside className="sidebar">
         <Brand />
@@ -430,7 +457,7 @@ function App() {
         </nav>
 
         <div className="aside-bottom">
-          <button className="profile-shortcut" onClick={()=>navigate('profile')} aria-label="Открыть мой профиль"><span className="avatar">{me.name[0]}</span><span className="profile-shortcut-name"><strong>{me.name}</strong><small>{roleNames[me.role]}</small></span></button>
+          <button className="profile-shortcut" onClick={()=>navigate('profile')} aria-label="Открыть мой профиль"><span className="avatar">{me.has_avatar?<img src={'/api/profile/avatar?v='+String(me.avatarVersion||0)} alt=""/>:me.name[0]}</span><span className="profile-shortcut-name"><strong>{me.name}</strong><small>{roleNames[me.role]}</small></span></button>
           <button
             title="Выйти"
             onClick={async () => {
@@ -459,19 +486,17 @@ function App() {
             <Icon name="bell" size={21} />
             {unreadNotifications > 0 && <span className="notification-badge" aria-hidden="true">{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}
           </button>
+          <button type="button" className="topbar-profile" onClick={()=>navigate('profile')} aria-label="Открыть мой профиль" title={me.name}><span className="avatar">{me.has_avatar?<img src={'/api/profile/avatar?v='+String(me.avatarVersion||0)} alt=""/>:me.name[0]}</span><span aria-hidden="true">⌄</span></button>
         </div>
-        <header>
-          <div>
-
-            <h1>
-              {page === "home"
-                ? "Главная"
-                : title}
-              <span className="dot">.</span>
-            </h1>
-
+        <header className={"portal-page-header"+(["home","calendar","homework","projects"].includes(page)?" portal-page-feature":"")}>
+          <div className="portal-page-title">
+            <h1>{page === "home" ? "Главная" : title}<span className="dot">.</span></h1>
+            {page==='home'&&<p className="hero-page-subtitle">{me.name}</p>}
+            {["calendar","homework"].includes(page)&&<p className="hero-page-subtitle">Занятия и сроки</p>}
+            {page==='projects'&&<p className="hero-page-subtitle">Найти команду или создать проект</p>}
+            {["home","calendar","homework","projects"].includes(page)&&<button type="button" className="hero-assistant-link" onClick={()=>setAssistantOpen(true)}><Icon name="sparkle" size={17}/> Помощник <span aria-hidden="true">→</span></button>}
           </div>
-
+          {["home","calendar","homework","projects"].includes(page)&&<div className="page-assistant-art" aria-hidden="true"><img src="/assistant-avatar.png" alt=""/></div>}
         </header>
         {error && (
           <div className="error alert" role="alert">
@@ -487,20 +512,28 @@ function App() {
             onClose={() => setEditor(null)}
           />
         )}
-        <MvpPages renderWorks={(view,eventItems,workFocus,setView,editEvent,workQuery,setWorkQuery)=> <AssessmentBook queryValue={workQuery} onQueryChange={setWorkQuery} onEditEvent={editEvent} calendarEvents={eventItems} activeView={view} targetFocus={workFocus} onViewChange={setView} studyWeek={studyWeek} onWeekChange={setStudyWeek} allOfferings={data.offerings||[]} subjectFilter={subjectFilter} onSubjectChange={chooseSubject} api={api} offerings={offerings} staff={staff} onChanged={load} courseworks={data.coursework||[]} newHomework={staff&&<button className="primary" onClick={()=>openHomeworkForm()}>+ Задание</button>} courseworkHeader={<CourseworkPanel creationOnly items={data.coursework||[]} offerings={offerings} staff={staff} api={api} onChanged={load}/>}/>} onAsk={askAssistant} studyWeek={studyWeek} onWeekChange={setStudyWeek} subjectFilter={subjectFilter} onSubjectChange={chooseSubject} courseworks={data.coursework||[]} key={routeKey} page={page} me={me} offerings={data.offerings || []} onChanged={load} onGroupChanged={async()=>{setMaterialCourse("");setQuery("");const fresh=await api("me");if(fresh.name!==me.name)setMe(fresh);else await load();}} materialCourse={materialCourse}/>
+        <MvpPages assessments={data.assessments||[]} renderWorks={(view,eventItems,workFocus,setView,editEvent,workQuery,setWorkQuery,calendarSubject,setCalendarSubject)=> <AssessmentBook queryValue={workQuery} onQueryChange={setWorkQuery} onEditEvent={editEvent} calendarEvents={eventItems} activeView={view} targetFocus={workFocus} onViewChange={setView} studyWeek={studyWeek} onWeekChange={setStudyWeek} allOfferings={data.offerings||[]} subjectFilter={calendarSubject} onSubjectChange={setCalendarSubject} api={api} me={me} offerings={offerings} staff={staff} onChanged={load} courseworks={data.coursework||[]} newHomework={staff&&<button className="primary" onClick={()=>openHomeworkForm({subjectFilter:calendarSubject})}>+ Задание</button>} courseworkHeader={<CourseworkPanel creationOnly items={data.coursework||[]} offerings={offerings} staff={staff} api={api} onChanged={load}/>}/>} onAsk={askAssistant} studyWeek={studyWeek} onWeekChange={setStudyWeek} subjectFilter={subjectFilter} onSubjectChange={chooseSubject} courseworks={data.coursework||[]} key={routeKey} page={page} me={me} offerings={data.offerings || []} onChanged={load} onGroupChanged={async()=>{setMaterialCourse("");setQuery("");const fresh=await api("me");if(fresh.name!==me.name||fresh.has_avatar!==me.has_avatar||fresh.has_avatar)setMe({...fresh,avatarVersion:Date.now()});else await load();}} materialCourse={materialCourse}/>
         {page === "home" && (
           <>
+            <div className={"home-dashboard"+(goalCards.length?" home-dashboard-with-progress":"")}>
+              <div className="home-today-column">
             <TodaySchedule source={data.schedule} me={me} offerings={offerings}/>
             <div className="section-head upcoming-heading"><div><h2>Ближайшие занятия</h2></div><button className="link" onClick={() => navigate("sessions")}>Расписание <Icon name="arrow" size={15}/></button></div>
 
             <UpcomingSessions sessions={(data.sessions||[]).filter(s=>!s.cancelled&&new Date(s.starts_at)>=new Date()).slice(0,3)} works={data.assessments||[]}/>
-            <section className="overview-box weekly-overview" style={{marginTop:18}}><div className="section-head"><h3>Контрольные и сроки</h3><button className="link" onClick={() => navigate("calendar")}>Календарь →</button></div><WeekNavigation value={studyWeek} onChange={setStudyWeek}/>{!weeklyOverview?<p className="empty">Загружаем…</p>:railDeadlines.length?railDeadlines.map(x=><div className="overview-item" key={x.key}><div><b>{x.title}</b><p>{x.course} · {x.date}</p></div><a href={deadlineTarget(x)}>{x.assessment_id?'Задание →':'Открыть →'}</a></div>):<p className="empty">На этой неделе контрольных и сроков нет</p>}</section>
+              </div>
+              <div className="home-progress-column">
+            {goalCards.length>0&&<StudyProgress offerings={data.offerings||[]} goals={goalCards}/>}
+            <section className="overview-box weekly-overview"><div className="section-head"><h2>Ближайшие сроки</h2><button className="link" onClick={() => navigate("calendar")}>Календарь →</button></div><WeekNavigation value={studyWeek} onChange={setStudyWeek}/>{!weeklyOverview?<p className="empty">Загружаем…</p>:railDeadlines.length?railDeadlines.map(x=><div className="overview-item" key={x.key}><div><b>{x.title}</b><p>{x.course} · {x.date}</p></div><a href={deadlineTarget(x)}>{x.assessment_id?'Задание →':'Открыть →'}</a></div>):<p className="empty">На этой неделе контрольных и сроков нет</p>}</section>
+              </div>
+            </div>
             <div className="section-head"><div><h2>Мои предметы</h2></div><button className="link" onClick={() => navigate("materials")}>Все материалы <Icon name="arrow" size={15}/></button></div>
             <div className="course-grid">
               {courses.length ? courses.map((course, i) => {
                 return <article className={`course-card course-tone-${i % 3}`} key={course.id} id={`course-${course.id}`}>
                   <div className="course-top"><span className="course-monogram">{course.title.split(" ").slice(0, 2).map(x => x[0]).join("").toLocaleUpperCase("ru")}</span><span className="course-group">{(course.group_names||[course.group_name]).join(' + ')}</span></div>
                   <h3>{course.title}</h3><p>{course.semester}</p>{course.assessment_type&&<span className="tag">{assessmentNames[course.assessment_type]}</span>}{course.completion_conditions&&<details className="course-conditions"><summary>Условия закрытия</summary><p className="multiline">{course.completion_conditions}</p></details>}{staff&&(coordinator||course.teacher_id===me.id)&&<button className="link" onClick={()=>setRequirements(course)}>Форма контроля и условия</button>}
+                  {goalCards.some(goal=>goal.offeringId===course.id)&&<CourseGoal goal={goalCards.find(goal=>goal.offeringId===course.id)}/>}
                   <div className="course-bottom"><button className="course-materials-link" aria-label={`Материалы: ${course.title}`} onClick={() => { navigate("materials"); setMaterialCourse(course.title); }}><Icon name="materials" size={17}/><span>Материалы</span><Icon name="arrow" size={17}/></button></div>
                 </article>;
               }) : <p className="empty">Предметы появятся после назначения преподаваний.</p>}
@@ -590,20 +623,7 @@ function App() {
             </details>}
           </>
         )}
-        {page === "attendance" && (
-          <>
-            {(staff || me.role === "headman") && (
-              <Journal
-                me={me}
-                api={api}
-                onChanged={load}
-                sessions={data.sessions || []}
-                offerings={data.offerings || []}
-              />
-            )}
-            {['student','headman'].includes(me.role)&&<StudentAttendance rows={data.attendance||[]} offerings={data.offerings||[]} onAsk={askAssistant}/>}
-          </>
-        )}
+        {page === "attendance" && <AttendancePage me={me} api={api} onChanged={load} sessions={data.sessions||[]} offerings={data.offerings||[]} rows={data.attendance||[]} onAsk={askAssistant}/>}
         {page === "debts" && (
           <Retakes
             subjectFilter={subjectFilter} onSubjectChange={chooseSubject}
@@ -733,9 +753,25 @@ function App() {
         )}
         {page === "projects" && (
           <>
-            <ProjectInterests api={api}/>
-            <div className="section-head"><button className="soft" onClick={()=>askAssistant('Подбери мне проект')}>Подобрать проект с помощником</button></div>
+            <div className="assessment-history-switch assessment-access-tabs project-section-tabs" aria-label="Разделы проектов">
+              <button type="button" aria-pressed={!projectApplicationsView} onClick={()=>{setOpenedApplication(null);setOpenedProject(null);location.hash='projects';}}>Проекты</button>
+              <button type="button" aria-pressed={projectApplicationsView} onClick={()=>{setOpenedApplication(null);setOpenedProject(null);location.hash='projects/applications';}}>Заявки</button>
+            </div>
+            {!projectApplicationsView&&<>
+            {!selectedProject&&<><ProjectInterests api={api}/>
+            <div className="project-discovery">
+              <h2>Найти команду</h2>
+              <button className="assistant-action" onClick={()=>askAssistant('Подбери мне проект')}>Подобрать проект с помощником</button>
+            </div>
+            <div className="project-filter-panel">
+              <label>Поиск<input type="search" placeholder="Название, технология, роль" value={projectQuery} onChange={e=>setProjectQuery(e.target.value)}/></label>
+              <label>Роль<select value={projectRole} onChange={e=>setProjectRole(e.target.value)}><option value="">Все роли</option>{projectRoles.map(r=><option key={r}>{r}</option>)}</select></label>
+              <label>Стек<select value={projectStack} onChange={e=>setProjectStack(e.target.value)}><option value="">Все технологии</option>{projectStacks.map(s=><option key={s}>{s}</option>)}</select></label>
+              <label>Места<select value={projectAvailability} onChange={e=>setProjectAvailability(e.target.value)}><option value="all">Все проекты</option><option value="open">Есть свободные места</option></select></label>
+              <button className="link" onClick={()=>{setProjectQuery('');setProjectRole('');setProjectStack('');setProjectAvailability('all');}}>Сбросить</button>
+            </div>
             <div className="section-head">
+              <h2>Проекты</h2>
               <button
                 className="primary"
                 onClick={() =>
@@ -752,12 +788,20 @@ function App() {
                 + Проект
               </button>
             </div>
-            <div className="cards">
-              {(data.projects || []).map((x) => (
-                <article key={x.id} id={`project-${x.id}`}>
-                  <div className="meta">ПРОЕКТ · {x.owner}</div>
-                  <h3>{x.title}</h3>
-                  <p>{x.description}</p>
+            </>}
+            {selectedProject&&<button type="button" className="calendar-back project-back" onClick={()=>{setOpenedProject(null);location.hash='projects';}}>← Все проекты</button>}
+            <div className={'cards project-catalog'+(selectedProject?' project-catalog-detail':'')}>
+              {(selectedProject?[selectedProject]:visibleProjects).map((x,i) => (
+                <article className={`project-card project-palette-${i%3}`} key={x.id} id={`project-${x.id}`}>
+                  {!selectedProject?<button type="button" className="project-card-preview" onClick={()=>{setOpenedProject(x.id);location.hash='projects/project-'+x.id;}}>
+                    <span className="project-card-top"><span className="meta">{x.owner}</span><span className="calendar-subject-arrow" aria-hidden="true">→</span></span>
+                    <strong>{x.title}</strong>
+                    <span className="project-preview-description">{x.description}</span>
+                    <span className="project-skill-tags">{[...new Set(x.roles.map(r=>r.title))].slice(0,4).map(role=><span key={role}>{role}</span>)}</span>
+                  </button>:<>
+                  <div className="project-card-top"><span className="meta">{x.owner}</span></div>
+                  <h2>{x.title}</h2>
+                  <p className="multiline">{x.description}</p>
                   {x.roles.map((r) => {
                     const own = (data.applications || []).find(
                       (a) => a.role_id === r.id && a.user_id === me.id,
@@ -767,13 +811,14 @@ function App() {
                         <div>
                           <b>{r.title}</b>
                           <small>
-                            {r.skills} · всего мест: {r.capacity}
+                            <span className="project-skill-tags">{String(r.skills||'').split(/[,;·]/).map(s=>s.trim()).filter(Boolean).map((skill,index)=><span key={index}>{skill}</span>)}</span>
+                            <span className="project-places">{Math.max(0,Number(r.capacity)-Number(r.booked||0))} свободных из {r.capacity}</span>
                           </small>
                         </div>
                         {["student", "headman"].includes(me.role) &&
                           x.owner_id !== me.id && (
                             <button
-                              disabled={!!own}
+                              disabled={!!own||Number(r.booked||0)>=Number(r.capacity)}
                               onClick={() =>setProjectApplication({role_id:r.id,project:x.title,role:r.title})}
                             >
                               {own
@@ -782,7 +827,7 @@ function App() {
                                     accepted: "Принята",
                                     rejected: "Отклонена",
                                   }[own.status]
-                                : "Подать заявку"}
+                                : Number(r.booked||0)>=Number(r.capacity)?"Мест нет":"Подать заявку"}
                             </button>
                           )}
                       </div>
@@ -806,36 +851,27 @@ function App() {
                       + Позиция в проекте
                     </button>
                   )}
+                  </>}
                 </article>
               ))}
             </div>
-            <h2>Мои заявки и заявки в мои проекты</h2>
-            <List
-              rows={data.applications}
-              render={(x) => (
-                <>
-                  <div>
-                    <b>
-                      {x.project} · {x.role}
-                    </b>
-                    <span>
-                      {x.applicant} · {x.message} ·{" "}
-                      {
-                        {
-                          pending: "На рассмотрении",
-                          accepted: "Принята",
-                          rejected: "Отклонена",
-                        }[x.status]
-                      }
-                    </span>
-                  <div className="candidate-profile">
-                    {x.candidate?.skills?.length>0&&<p><b>Навыки:</b> {x.candidate.skills.join(', ')}</p>}
-                    {(x.candidate?.topics?.length>0||x.candidate?.roles?.length>0)&&<p><b>Интересы:</b> {[...x.candidate.topics,...x.candidate.roles].join(', ')}</p>}
-                    {x.candidate?.bio&&<p>{x.candidate.bio}</p>}
-                    {x.resume_url?<a href={x.resume_url} target="_blank" rel="noreferrer">Резюме PDF ↗</a>:<span>Резюме ещё не приложено</span>}
-                    {x.user_id===me.id&&x.status==='pending'&&<button className="link" onClick={()=>setProjectApplication({application_id:x.id,role_id:x.role_id,project:x.project,role:x.role,message:x.message})}>Обновить резюме и профиль</button>}
-                  </div>
-                  </div>
+            {!selectedProject&&!visibleProjects.length&&<p className="empty">Подходящих проектов пока нет.</p>}
+            </>}
+            {projectApplicationsView&&<section className="project-applications-section">
+            <h2>{openedApplication?'Заявка в проект':'Мои заявки и заявки в мои проекты'}</h2>
+            <div className="project-application-catalog">
+              {(data.applications||[]).map(x=>openedApplication===x.id?<article className="project-application-detail" key={x.id}>
+                  <button type="button" className="calendar-back" onClick={()=>setOpenedApplication(null)}>← Все заявки</button>
+                  <div className="record-heading"><h2>{x.project}</h2><span className={'application-status '+x.status}>{({pending:'На рассмотрении',accepted:'Принята',rejected:'Отклонена'})[x.status]}</span></div>
+                  <dl className="record-fields">
+                    <div><dt>Роль</dt><dd>{x.role}</dd></div><div><dt>Кандидат</dt><dd>{x.applicant}</dd></div>
+                    <div className="record-full"><dt>Мотивация</dt><dd className="multiline">{x.message||'—'}</dd></div>
+                    <div><dt>Навыки</dt><dd>{x.candidate?.skills?.join(', ')||'—'}</dd></div>
+                    <div><dt>Интересы</dt><dd>{[...(x.candidate?.topics||[]),...(x.candidate?.roles||[])].join(', ')||'—'}</dd></div>
+                    <div className="record-full"><dt>О себе</dt><dd className="multiline">{x.candidate?.bio||'—'}</dd></div>
+                    <div><dt>Резюме</dt><dd>{x.resume_url?<a href={x.resume_url} target="_blank" rel="noreferrer">Открыть PDF ↗</a>:'Не приложено'}</dd></div>
+                  </dl>
+                  {x.user_id===me.id&&x.status==='pending'&&<button className="link" onClick={()=>setProjectApplication({application_id:x.id,role_id:x.role_id,project:x.project,role:x.role,message:x.message})}>Обновить резюме и профиль</button>}
                   {x.user_id !== me.id && x.status === "pending" && (
                     <div className="toolbar">
                       <button
@@ -852,9 +888,14 @@ function App() {
                       </button>
                     </div>
                   )}
-                </>
-              )}
-            />
+                </article>:openedApplication===null?<button type="button" className="project-application-card" key={x.id} onClick={()=>setOpenedApplication(x.id)}>
+                  <span><strong>{x.project} · {x.role}</strong><small>{x.applicant}</small></span>
+                  <span className={'application-status '+x.status}>{({pending:'На рассмотрении',accepted:'Принята',rejected:'Отклонена'})[x.status]}</span>
+                  <span className="calendar-subject-arrow">→</span>
+                </button>:null)}
+            </div>
+            {!(data.applications||[]).length&&<p className="empty">Заявок пока нет.</p>}
+            </section>}
           </>
         )}
         {page === "curation" && me.role === 'curator' && <CurationPage data={data.curation} mutate={mutate}/>}
@@ -868,9 +909,9 @@ function App() {
           />
         )}
 
-        {page==='assistant'&&!assistantOpen&&<button className="primary" onClick={()=>setAssistantOpen(true)}>Открыть помощника</button>}
+        {page==='assistant'&&!assistantOpen&&<button className="assistant-action" onClick={()=>setAssistantOpen(true)}>Открыть помощника</button>}
       </main>
-      <FloatingAssistant key={me.id} open={assistantOpen} request={assistantRequest?.owner===me.id?assistantRequest:null} onOpen={()=>setAssistantOpen(true)} onClose={()=>setAssistantOpen(false)} me={me} offerings={data.offerings||[]} call={assistantCall} onAction={(draft)=>{
+      <FloatingAssistant key={me.id} open={assistantOpen} request={assistantRequest?.owner===me.id?assistantRequest:null} onOpen={()=>setAssistantOpen(true)} onClose={()=>setAssistantOpen(false)} me={me} offerings={data.offerings||[]} call={assistantCall} onChanged={load} onAction={(draft)=>{
         if(!staff)return;
         if(draft.type==='newCoursework')setCourseworkDraft(draft);
         else if(draft.type==='newAnnouncement')openAnnouncementForm(draft);
@@ -880,16 +921,7 @@ function App() {
         offerings={offerings.filter(o=>!courseworkDraft.courseId||String(o.course_id)===courseworkDraft.courseId)}
         api={api} onChanged={load} onClose={()=>setCourseworkDraft(null)} draft={courseworkDraft}
       />}
-      <section className="study-rail" aria-label="Дедлайны и быстрые переходы">
-        <div className="rail-heading"><span className="rail-symbol"><Icon name="sparkle" size={21}/></span><div><strong>Твой учебный ритм</strong></div></div>
-        <div className="rail-section-head"><h2>Сроки недели</h2><span>{railDeadlines.length}</span></div>
-        <div className="deadline-list">{railDeadlines.length ? railDeadlines.slice(0, 4).map(x => <button key={x.key} onClick={() => {location.hash=deadlineTarget(x);}}><span className={`deadline-dot ${x.priority === "Срок прошёл" ? "overdue" : ""}`}/><span><small>{x.course}</small><strong>{x.title}</strong><time dateTime={x.date}>{new Date(x.date + "T12:00:00+03:00").toLocaleDateString("ru-RU", {timeZone:"Europe/Moscow",day:"numeric",month:"long"})}{x.all_day ? " · время не указано" : ""}</time></span><Icon name="arrow" size={14}/></button>) : <div className="rail-empty"><Icon name="homework" size={26}/><strong>{weeklyOverview?'На этой неделе сроков нет':'Загружаем…'}</strong></div>}</div>
-        <div className="rail-divider"/>
 
-        <div className="quick-links"><button onClick={() => navigate("materials")}><span className="quick-icon rose"><Icon name="materials"/></span><span>Библиотека<small>Материалы: {data.materials?.length || 0}</small></span><Icon name="arrow" size={16}/></button><button onClick={() => navigate("projects")}><span className="quick-icon lilac"><Icon name="projects"/></span><span>Найти команду<small>Учебные проекты и идеи</small></span><Icon name="arrow" size={16}/></button><button onClick={() => navigate("contacts")}><span className="quick-icon mint"><Icon name="contacts"/></span><span>Контакты</span><Icon name="arrow" size={16}/></button></div>
-
-
-      </section>
     </div>
   );
 }

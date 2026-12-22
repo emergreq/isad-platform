@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {tasksForSession,deadlineTarget} from '../client/src/session-tasks.js';
+import {progressReply} from '../client/src/student-tools.js';
 import {studentReply} from '../client/src/student-reply.js';
 test('session tasks belong to the same teaching offering and match session or Moscow deadline day',()=>{
  const session={id:4,offering_id:7,starts_at:'2026-12-17T18:00:00+03:00'};
@@ -17,4 +18,24 @@ test('student chat reports actual failing marks and does not infer final course 
 test('missing exam result is not a fabricated grade or assigned debt',()=>{
  const answer=studentReply('Экзамен не сдан?',{works:[{id:8,kind:'exam',course:'Базы данных',title:'Экзамен',due_at:'2026-12-20T12:00:00Z'}],debts:[]});
  assert.equal(answer.cards.length,1);assert.match(answer.text,/не означает назначенный долг/);assert.match(answer.cards[0].detail,/Не отправлено/);
+});
+
+test('subject goals count actual accepted work, show checkpoints and prioritize overdue tasks',()=>{
+ const offerings=[{id:1,title:'Алгоритмы',assessment_type:'exam',completion_conditions:'Сдать контрольные и контесты'}];
+ const works=[
+  {id:11,offering_id:1,kind:'homework',title:'Контест',due_at:'2026-12-18T23:59:59+03:00',max_points:100,result:{decision:'accepted',points:85,grade:5}},
+  {id:12,offering_id:1,kind:'test',title:'Контрольная',due_at:'2026-12-19T12:00:00+03:00',max_points:100,result:{decision:'rejected',points:20,grade:2}},
+  {id:13,offering_id:1,kind:'exam',title:'Экзамен',due_at:'2027-01-12T12:00:00+03:00'},
+  {id:14,offering_id:1,kind:'homework',title:'Архив',access:'history',result:{decision:'accepted'}}
+ ];
+ const [card]=progressReply(offerings,works,[{offering_id:1,closed:false}],Date.parse('2026-12-20T12:00:00+03:00')).cards;
+ assert.deepEqual(card.progress,{value:1,total:3});
+ assert.equal(card.checkpoints.length,3);
+ assert.match(card.detail,/Форма контроля: Экзамен/);
+ assert.match(card.detail,/Баллы за проверенные работы: 105 \/ 200/);
+ assert.match(card.detail,/Закрыть просроченную работу: Контрольная/);
+ assert.equal(card.href,'#homework/assessment-12');
+ const noWork=progressReply(offerings,[],[]).cards[0];
+ assert.equal(noWork.progress.total,0);
+ assert.doesNotMatch(noWork.goal,/Все опубликованные/);
 });

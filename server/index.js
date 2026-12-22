@@ -1,6 +1,8 @@
 import { currentHomeworkAccess, homeworkHistoryAccess } from "./mvp-utils.js";
 import {assistantRouting} from './assistant-routing.js';
 import {assessments} from './assessments.js';
+import {profileAvatar} from './profile-avatar.js';
+import {hackathonCover} from './hackathon-cover.js';
 import {notifyProjectMatches} from './project-interests.js';
 import { mvp } from "./mvp.js";
 import { features, NO_ROUTE } from "./features.js";
@@ -114,7 +116,13 @@ async function main(req, res) {
     );
     return { ok: true };
   }
-  if (req.method === "GET" && p === "/api/me") return u;
+  if (req.method === "GET" && p === "/api/me") {
+    const profile=(await pool.query('SELECT avatar_data IS NOT NULL AS has_avatar FROM user_profiles WHERE user_id=$1',[u.id])).rows[0];
+    return {...u,has_avatar:!!profile?.has_avatar};
+  }
+  if(p==='/api/profile/avatar')return profileAvatar(req,res,u);
+  const coverPath=p.match(/^\/api\/hackathons\/(\d+)\/cover$/);
+  if(coverPath)return hackathonCover(req,res,u,coverPath[1]);
   const routed = await assistantRouting(req,u);
   if (routed !== undefined) return routed;
   const assessment = await assessments(req,u);
@@ -193,7 +201,7 @@ async function main(req, res) {
   if (req.method === "GET" && p === "/api/projects")
     return (
       await pool.query(
-        `SELECT p.*,u.name owner,COALESCE(json_agg(json_build_object('id',r.id,'title',r.title,'skills',r.skills,'capacity',r.capacity)) FILTER (WHERE r.id IS NOT NULL),'[]') roles FROM projects p JOIN users u ON u.id=p.owner_id LEFT JOIN project_roles r ON r.project_id=p.id GROUP BY p.id,u.name ORDER BY p.created_at DESC`,
+        `SELECT p.*,u.name owner,COALESCE(json_agg(json_build_object('id',r.id,'title',r.title,'skills',r.skills,'capacity',r.capacity,'booked',(SELECT count(*)::int FROM project_members pm WHERE pm.role_id=r.id))) FILTER (WHERE r.id IS NOT NULL),'[]') roles FROM projects p JOIN users u ON u.id=p.owner_id LEFT JOIN project_roles r ON r.project_id=p.id GROUP BY p.id,u.name ORDER BY p.created_at DESC`,
       )
     ).rows;
   if (req.method === "POST" && /^\/api\/roles\/\d+\/apply$/.test(p)) {

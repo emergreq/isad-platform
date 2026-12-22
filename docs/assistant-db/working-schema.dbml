@@ -1,0 +1,82 @@
+Project isad_knowledge_base {
+ database_type: 'PostgreSQL'
+ Note: 'Actual assistant database, including the applied answer citation migration. Portal IDs are external references across databases.'
+}
+Table documents {
+ id bigint [pk, increment]
+ portal_file_id uuid [unique, not null]
+ material_id integer [not null]
+ title text [not null]
+ version integer [not null]
+ checksum text [not null]
+ created_at timestamptz
+}
+Table chunks {
+ id bigint [pk, increment]
+ document_id bigint [not null]
+ page integer [not null]
+ ordinal integer [not null]
+ content text [not null]
+ search tsvector [note: 'Generated; GIN index']
+ indexes { (document_id,page,ordinal) [unique] }
+}
+Table chunk_embeddings {
+ chunk_id bigint [not null]
+ model text [not null]
+ embedding "real[]" [not null, note: '256 dimensions']
+ created_at timestamptz [not null]
+ indexes { (chunk_id,model) [pk] }
+}
+Table conversations {
+ id uuid [pk]
+ owner_id text [not null, note: 'Authenticated portal user ID']
+ created_at timestamptz
+}
+Table messages {
+ id bigint [pk, increment]
+ conversation_id uuid [not null]
+ role text [not null]
+ text text [not null]
+ mode text [not null]
+ created_at timestamptz
+}
+Table answer_sources {
+ message_id bigint [not null]
+ chunk_id bigint [not null]
+ indexes { (message_id,chunk_id) [pk] }
+ Note: 'Legacy links retained for migration'
+}
+Table source_snapshots {
+ id bigint [pk, increment]
+ portal_file_id uuid [not null]
+ material_id integer [not null]
+ version integer [not null]
+ page integer [not null]
+ title text [not null]
+ content text [not null]
+ content_hash bytea [not null]
+ indexes { (portal_file_id,version,page,content_hash) [unique] }
+ Note: 'Immutable source evidence, independent of reindexing'
+}
+Table answer_citations {
+ message_id bigint [not null]
+ citation_no integer [not null]
+ snapshot_id bigint [not null]
+ reconstructed boolean [not null, default: false]
+ indexes { (message_id,citation_no) [pk] }
+}
+Table search_runs {
+ id bigint [pk, increment]
+ owner_id text [not null]
+ query text [not null]
+ result_count integer [not null]
+ elapsed_ms integer [not null]
+ created_at timestamptz
+}
+Ref: chunks.document_id > documents.id [delete: cascade]
+Ref: chunk_embeddings.chunk_id > chunks.id [delete: cascade]
+Ref: messages.conversation_id > conversations.id [delete: cascade]
+Ref: answer_sources.message_id > messages.id [delete: cascade]
+Ref: answer_sources.chunk_id > chunks.id [delete: cascade]
+Ref: answer_citations.message_id > messages.id [delete: cascade]
+Ref: answer_citations.snapshot_id > source_snapshots.id

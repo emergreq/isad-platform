@@ -1,29 +1,58 @@
 import {moscowToday, weekRange} from './study-week.js';
+import {assessmentNames} from './course-requirements.js';
 
 export function studentTool(question) {
   const q=question.toLowerCase().replaceAll('ё','е');
-  if (/прогресс|что осталось.*(?:закры|зачет)|как закрыть предмет|до закрытия|сколько.*(?:работ|заданий).*остал/.test(q)) return 'progress';
+  if (/прогресс|моя цель|достижимость|что осталось.*(?:закры|зачет)|как закрыть предмет|до закрытия|сколько.*(?:работ|заданий).*остал/.test(q)) return 'progress';
   if (/сколько.*(?:оценок|баллов|двоек|троек|четверок|пятерок)/.test(q)) return 'marks';
   if (/расписан|(?:какие|когда|что за|ближайш).*пары|(?:какие|когда|ближайш).*заняти/.test(q) && !/задан|дедлайн|срок|к какому/.test(q)) return 'schedule';
   return null;
 }
 
-export function progressReply(offerings, works, debts) {
+export function progressReply(offerings, works, debts, now=Date.now()) {
+  const labels={homework:'Задания и контесты',test:'Контрольные',coursework:'Курсовые',exam:'Экзамены'};
   const cards = offerings.map(o => {
-    const items = works.filter(a => a.offering_id===o.id && a.access!=='history');
-    const accepted = items.filter(a=>a.result?.decision==='accepted');
+    const items = works.filter(a=>a.offering_id===o.id && a.access!=='history');
+    const accepted = items.filter(a=>a.result?.decision==='accepted' && Number(a.result?.grade)!==2);
     const review = items.filter(a=>a.result?.decision==='submitted');
-    const remaining = items.filter(a=>a.result?.decision!=='accepted');
+    const remaining = items.filter(a=>!accepted.includes(a));
     const open = debts.filter(d=>d.offering_id===o.id&&!d.closed);
-    const next = remaining.filter(a=>a.result?.decision!=='submitted').sort((a,b)=>Date.parse(a.due_at)-Date.parse(b.due_at))[0];
+    const overdue=remaining.filter(a=>a.result?.decision!=='submitted'&&Date.parse(a.due_at)<now);
+    const actionable=remaining.filter(a=>a.result?.decision!=='submitted').sort((a,b)=>Date.parse(a.due_at)-Date.parse(b.due_at));
+    const next=actionable[0];
+    const checkpoints=Object.entries(labels).map(([kind,label])=>{
+      const group=items.filter(a=>a.kind===kind);
+      return {label,value:group.filter(a=>accepted.includes(a)).length,total:group.length};
+    }).filter(c=>c.total>0);
+    const points=items.filter(a=>a.result?.points!=null);
+    const pointTotal=points.reduce((sum,a)=>sum+Number(a.result.points),0);
+    const maximum=points.reduce((sum,a)=>sum+Number(a.max_points||0),0);
+    const finished=items.length>0&&remaining.length===0;
+    const goal=finished&&!open.length?'Все опубликованные работы приняты':accepted.length>0?'Есть продвижение к цели':'Начни с первой доступной работы';
+    const nextStep=next?(overdue.includes(next)?'Закрыть просроченную работу: ':'Выполнить работу: ')+next.title:open.length?'Разобраться с открытыми задолженностями':review.length?'Дождаться проверки работ':'Сверить выполнение условий преподавателя';
     return {
+      offeringId:o.id,
       title:o.title||o.course,
+      nextStep,
+      overdue:overdue.length,
+      openDebts:open.length,
+      dueAt:next?.due_at||null,
+      points:points.length?{value:pointTotal,total:maximum}:null,
       progress:{value:accepted.length,total:items.length},
-      detail:[`Принято ${accepted.length} из ${items.length} опубликованных работ.`, `На проверке: ${review.length}. Открытых долгов: ${open.length}.`, o.completion_conditions ? `Условия преподавателя: ${o.completion_conditions}` : 'Условия закрытия преподаватель пока не указал.', next ? `Следующий шаг: ${next.title}` : remaining.length ? 'Следующий шаг: дождаться проверки.' : 'Уточни выполнение остальных условий у преподавателя.'].join('\n'),
-      href:next?`#homework/assessment-${next.id}`:'#homework',label:next?'Открыть работу':'Посмотреть задания',
+      goal,checkpoints,
+      detail:[
+        assessmentNames[o.assessment_type]?'Форма контроля: '+assessmentNames[o.assessment_type]:null,
+        `Принято ${accepted.length} из ${items.length} опубликованных работ.`,
+        `На проверке: ${review.length}. Просрочено: ${overdue.length}. Открытых долгов: ${open.length}.`,
+        points.length?`Баллы за проверенные работы: ${pointTotal} / ${maximum}.`:null,
+        o.completion_conditions?'Условия преподавателя: '+o.completion_conditions:'Условия закрытия преподаватель пока не указал.',
+        'Следующий шаг: '+nextStep
+      ].filter(Boolean).join('\n'),
+      href:next?`#homework/assessment-${next.id}`:open.length?'#debts':'#homework',
+      label:next?'Открыть работу':open.length?'Посмотреть задолженности':'Посмотреть задания',
     };
   });
-  return {text:cards.length?'Твой прогресс по предметам. Шкала учитывает опубликованные работы; итоговый зачёт зависит от условий преподавателя.':'Предметы пока не назначены.',cards};
+  return {text:cards.length?'Твои цели по предметам. Прогресс основан на принятых работах, а окончательное закрытие зависит от условий преподавателя.':'Предметы пока не назначены.',cards};
 }
 
 export function marksReply(question, works) {

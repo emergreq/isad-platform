@@ -1,4 +1,5 @@
 import {activeSchedule} from './schedule-publications.js';
+import {repositoryLink,workLink} from './submission-links.js';
 import {tasksForSession} from '../client/src/session-tasks.js';
 import {weekRange,workVisibleInWeek} from '../client/src/study-week.js';
 import {pool,transaction} from './db.js';
@@ -90,13 +91,13 @@ export async function mvp(req,res,u){
   const b=await json(req),o=await offering(u,b.offering_id,true);if(!['exam','test','deadline','coursework','announcement','consultation'].includes(b.kind))throw fail(400,'Некорректный тип события');
   const eventDate=day(b.event_date);const start=b.starts_at?instant(b.starts_at):null;
   if(start&&new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow'}).format(new Date(start))!==eventDate)throw fail(400,'Время и дата события должны совпадать по Москве');
-  return transaction(async c=>{const e=(await rows('INSERT INTO calendar_events(offering_id,kind,title,description,topics,event_date,starts_at,url,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',[o.id,b.kind==='exam'?'test':b.kind,text(b.title,250),String(b.description||'').slice(0,6000),String(b.topics||'').slice(0,4000),eventDate,start,webUrl(b.url),u.id],c))[0];if(b.kind==='exam')await c.query("UPDATE assessments SET kind='exam' WHERE event_id=$1",[e.id]);await notify(c,o.id,'calendar:'+e.id,'Новое событие: '+e.title,e.description,'calendar',e.id);return e;});
+  return transaction(async c=>{const e=(await rows('INSERT INTO calendar_events(offering_id,kind,title,description,topics,event_date,starts_at,url,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',[o.id,b.kind==='exam'?'test':b.kind,text(b.title,250),String(b.description||'').slice(0,6000),String(b.topics||'').slice(0,4000),eventDate,start,['exam','test','deadline','coursework'].includes(b.kind)?workLink(b.url):webUrl(b.url),u.id],c))[0];if(b.kind==='exam')await c.query("UPDATE assessments SET kind='exam' WHERE event_id=$1",[e.id]);await notify(c,o.id,'calendar:'+e.id,'Новое событие: '+e.title,e.description,'calendar',e.id);return e;});
  }
  if(method==='PATCH'&&(m=p.match(/^\/api\/calendar-events\/(\d+)$/))){
   const b=await json(req);return transaction(async c=>{const e=(await rows('SELECT * FROM calendar_events WHERE id=$1 FOR UPDATE',[number(m[1])],c))[0];if(!e)throw fail(404,'Событие не найдено');await offering(u,e.offering_id,true,c);
    const eventDate=day(b.event_date||e.event_date.toISOString().slice(0,10)),start=b.starts_at===null?null:b.starts_at?instant(b.starts_at):e.starts_at;
    const status=b.status||e.status;if(!['draft','published','cancelled'].includes(status))throw fail(400,'Неверный статус');
-   const changed=(await rows('UPDATE calendar_events SET title=$2,description=$3,topics=$4,event_date=$5,starts_at=$6,url=$7,status=$8 WHERE id=$1 RETURNING *',[e.id,text(b.title??e.title,250),String(b.description??e.description).slice(0,6000),String(b.topics??e.topics).slice(0,4000),eventDate,start,webUrl(b.url??e.url),status],c))[0];await notify(c,e.offering_id,`event-update:${e.id}:${Date.now()}`,'Изменено событие: '+changed.title,'Проверьте актуальные дату, темы и условия','calendar',e.id);await c.query('INSERT INTO audit_events(actor_id,object_type,object_id,action,detail) VALUES($1,$2,$3,$4,$5)',[u.id,'calendar',e.id,'update',changed]);return changed;});
+   const changed=(await rows('UPDATE calendar_events SET title=$2,description=$3,topics=$4,event_date=$5,starts_at=$6,url=$7,status=$8 WHERE id=$1 RETURNING *',[e.id,text(b.title??e.title,250),String(b.description??e.description).slice(0,6000),String(b.topics??e.topics).slice(0,4000),eventDate,start,b.url===undefined?e.url:['test','deadline','coursework'].includes(e.kind)?workLink(b.url):webUrl(b.url),status],c))[0];await notify(c,e.offering_id,`event-update:${e.id}:${Date.now()}`,'Изменено событие: '+changed.title,'Проверьте актуальные дату, темы и условия','calendar',e.id);await c.query('INSERT INTO audit_events(actor_id,object_type,object_id,action,detail) VALUES($1,$2,$3,$4,$5)',[u.id,'calendar',e.id,'update',changed]);return changed;});
  }
  if(method==='POST'&&(m=p.match(/^\/api\/calendar-events\/(\d+)\/progress$/))){const b=await json(req);if(typeof b.done!=='boolean')throw fail(400,'Нужна отметка выполнения');const e=(await rows('SELECT * FROM calendar_events WHERE id=$1',[number(m[1])]))[0];if(!e)throw fail(404,'Событие не найдено');await offering(u,e.offering_id);if(!['deadline','coursework'].includes(e.kind))throw fail(400,'Это событие не является работой');await pool.query('INSERT INTO event_progress VALUES($1,$2,$3) ON CONFLICT(event_id,user_id) DO UPDATE SET done=EXCLUDED.done',[e.id,u.id,b.done]);return {ok:true};}
  if(method==='GET'&&p==='/api/notifications')return notificationsWithLinks(u);
@@ -117,21 +118,41 @@ export async function mvp(req,res,u){
  if(method==='PATCH'&&(m=p.match(/^\/api\/sessions\/(\d+)\/recording$/))){const b=await json(req),s=(await rows('SELECT * FROM sessions WHERE id=$1',[number(m[1])]))[0];if(!s)throw fail(404,'Занятие не найдено');await offering(u,s.offering_id,true);
   // set_actor: триггер sessions_audit запишет в журнал, кто поменял запись
   await transaction(async c=>{await c.query('SELECT set_actor($1)',[u.id]);await c.query('UPDATE sessions SET recording_url=$2 WHERE id=$1',[s.id,b.url?webUrl(b.url,false):null]);});return {ok:true};}
- if(method==='GET'&&p==='/api/hackathons')return rows('SELECT * FROM hackathons WHERE NOT is_demo OR id=(SELECT min(id) FROM hackathons WHERE is_demo) ORDER BY starts_on NULLS LAST,id DESC');
- if(method==='POST'&&p==='/api/hackathons'){staff(u);const b=await json(req);if(b.starts_on&&b.ends_on&&b.ends_on<b.starts_on)throw fail(400,'Конец раньше начала');return (await rows('INSERT INTO hackathons(title,description,organizer,starts_on,ends_on,source_url,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[text(b.title,200),String(b.description||'').slice(0,4000),String(b.organizer||'').slice(0,200),b.starts_on?day(b.starts_on):null,b.ends_on?day(b.ends_on):null,webUrl(b.source_url),u.id]))[0];}
+ if(method==='GET'&&p==='/api/hackathons')return rows('SELECT id,title,description,organizer,starts_on,ends_on,source_url,is_demo,created_by,cover_data IS NOT NULL AS has_cover FROM hackathons WHERE NOT is_demo OR id=(SELECT min(id) FROM hackathons WHERE is_demo) ORDER BY starts_on NULLS LAST,id DESC');
+ if(method==='POST'&&p==='/api/hackathons'){staff(u);const b=await json(req);if(b.starts_on&&b.ends_on&&b.ends_on<b.starts_on)throw fail(400,'Конец раньше начала');return (await rows('INSERT INTO hackathons(title,description,organizer,starts_on,ends_on,source_url,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,title,description,organizer,starts_on,ends_on,source_url,is_demo,created_by',[text(b.title,200),String(b.description||'').slice(0,4000),String(b.organizer||'').slice(0,200),b.starts_on?day(b.starts_on):null,b.ends_on?day(b.ends_on):null,webUrl(b.source_url),u.id]))[0];}
  if(method==='GET'&&p==='/api/profile'){
-  const profile=(await rows('SELECT * FROM user_profiles WHERE user_id=$1',[u.id]))[0]||{bio:'',resume_file_id:null};
+  const profile=(await rows('SELECT user_id,bio,resume_file_id,subgroup,avatar_data IS NOT NULL AS has_avatar FROM user_profiles WHERE user_id=$1',[u.id]))[0]||{bio:'',resume_file_id:null};
   return {...profile,subgroup:profile.subgroup||1,name:u.name,email:u.email,groups:await rows('SELECT g.* FROM groups g JOIN memberships m ON m.group_id=g.id WHERE m.user_id=$1 AND m.starts_on<=CURRENT_DATE AND (m.ends_on IS NULL OR m.ends_on>=CURRENT_DATE)',[u.id]),skills:await rows('SELECT s.* FROM skills s JOIN user_skills us ON us.skill_id=s.id WHERE us.user_id=$1',[u.id]),skill_options:await rows('SELECT * FROM skills ORDER BY name'),achievements:await rows('SELECT a.*,h.title hackathon FROM achievements a LEFT JOIN hackathons h ON h.id=a.hackathon_id WHERE owner_id=$1 ORDER BY a.id DESC',[u.id])};
  }
  if(method==='PATCH'&&p==='/api/profile'){
-  const b=await json(req);const skillIds=Array.isArray(b.skills)?[...new Set(b.skills.map(number))]:[];if(skillIds.length>50)throw fail(400,'Слишком много навыков');
+  const b=await json(req);const skillIds=Array.isArray(b.skills)?[...new Set(b.skills.map(number))]:[];
+  const customSkills=Array.isArray(b.custom_skills)?[...new Set(b.custom_skills.map(name=>text(name,64).replace(/\s+/g,' ')))]:[];
+  if(skillIds.length+customSkills.length>50)throw fail(400,'Можно выбрать до 50 навыков');
   if(b.resume_file_id&&!(await rows("SELECT 1 FROM stored_files WHERE id=$1 AND owner_id=$2 AND material_id IS NULL AND purpose='personal'",[b.resume_file_id,u.id])).length)throw fail(404,'Резюме недоступно');
-  return transaction(async c=>{if(b.name!==undefined)await c.query('UPDATE users SET name=$2 WHERE id=$1',[u.id,text(b.name,150).replace(/\s+/g,' ')]);await c.query('INSERT INTO user_profiles(user_id,bio,resume_file_id) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET bio=EXCLUDED.bio,resume_file_id=EXCLUDED.resume_file_id',[u.id,String(b.bio||'').slice(0,2000),b.resume_file_id||null]);await c.query('DELETE FROM user_skills WHERE user_id=$1',[u.id]);for(const skill of skillIds)await c.query('INSERT INTO user_skills VALUES($1,$2)',[u.id,skill]);return {ok:true};});
+  return transaction(async c=>{if(b.name!==undefined)await c.query('UPDATE users SET name=$2 WHERE id=$1',[u.id,text(b.name,150).replace(/\s+/g,' ')]);await c.query('INSERT INTO user_profiles(user_id,bio,resume_file_id) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET bio=EXCLUDED.bio,resume_file_id=EXCLUDED.resume_file_id',[u.id,String(b.bio||'').slice(0,2000),b.resume_file_id||null]);for(const name of customSkills){
+   const skill=(await c.query('INSERT INTO skills(name) VALUES($1) ON CONFLICT(lower(name)) DO UPDATE SET name=skills.name RETURNING id',[name])).rows[0];
+   if(!skillIds.includes(skill.id))skillIds.push(skill.id);
+  }
+  await c.query('DELETE FROM user_skills WHERE user_id=$1',[u.id]);for(const skill of skillIds)await c.query('INSERT INTO user_skills VALUES($1,$2)',[u.id,skill]);return {ok:true};});
  }
  if(method==='POST'&&p==='/api/achievements'){
   const b=await json(req);if(!['student','headman'].includes(u.role))throw fail(403,'Доступно студенту');if(!['participation','prize','winner'].includes(b.result))throw fail(400,'Укажите результат');
-  if(b.certificate_file_id&&!(await rows("SELECT 1 FROM stored_files WHERE id=$1 AND owner_id=$2 AND material_id IS NULL AND purpose='personal'",[b.certificate_file_id,u.id])).length)throw fail(404,'Сертификат недоступен');
-  return (await rows('INSERT INTO achievements(owner_id,hackathon_id,title,github_url,contribution,certificate_file_id,result) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[u.id,b.hackathon_id?number(b.hackathon_id):null,text(b.title,200),webUrl(b.github_url),text(b.contribution),b.certificate_file_id||null,b.result]))[0];
+  if(b.certificate_file_id&&!(await rows("SELECT 1 FROM stored_files WHERE id=$1 AND owner_id=$2 AND material_id IS NULL AND purpose='personal' AND mime='application/pdf'",[b.certificate_file_id,u.id])).length)throw fail(404,'Сертификат недоступен');
+  return (await rows('INSERT INTO achievements(owner_id,hackathon_id,title,github_url,contribution,certificate_file_id,result) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[u.id,b.hackathon_id?number(b.hackathon_id):null,text(b.title,200),repositoryLink(b.github_url),text(b.contribution),b.certificate_file_id||null,b.result]))[0];
+ }
+ if(method==='PATCH'&&(m=p.match(/^\/api\/achievements\/(\d+)$/))){
+  if(!['student','headman'].includes(u.role))throw fail(403,'Доступно студенту');
+  const b=await json(req),achievementId=number(m[1]);
+  return transaction(async c=>{
+   const [a]=await rows('SELECT * FROM achievements WHERE id=$1 AND owner_id=$2 FOR UPDATE',[achievementId,u.id],c);
+   if(!a)throw fail(404,'Достижение не найдено');
+   const certificate=b.certificate_file_id===undefined?a.certificate_file_id:b.certificate_file_id||null;
+   if(certificate&&!(await rows("SELECT 1 FROM stored_files WHERE id=$1 AND owner_id=$2 AND material_id IS NULL AND purpose='personal' AND mime='application/pdf'",[certificate,u.id],c)).length)throw fail(404,'Сертификат недоступен');
+   const result=b.result??a.result;
+   if(!['participation','prize','winner'].includes(result))throw fail(400,'Укажите результат');
+   const hackathon=b.hackathon_id===undefined?a.hackathon_id:b.hackathon_id?number(b.hackathon_id):null;
+   return (await rows('UPDATE achievements SET hackathon_id=$3,title=$4,github_url=$5,contribution=$6,certificate_file_id=$7,result=$8 WHERE id=$1 AND owner_id=$2 RETURNING *',[achievementId,u.id,hackathon,text(b.title??a.title,200),b.github_url===undefined||b.github_url===a.github_url?a.github_url:repositoryLink(b.github_url),text(b.contribution??a.contribution),certificate,result],c))[0];
+  });
  }
  if(method==='GET'&&p==='/api/credit-requests')return rows(`SELECT cr.*,u.name student,c.title course,g.name group_name,offering_group_names(o.id) group_names,h.title hackathon FROM credit_requests cr JOIN users u ON u.id=cr.student_id JOIN offerings o ON o.id=cr.offering_id JOIN courses c ON c.id=o.course_id JOIN groups g ON g.id=o.group_id JOIN hackathons h ON h.id=cr.hackathon_id WHERE cr.student_id=$1 OR (o.teacher_id=$1 AND $2='teacher') OR $2='coordinator' ORDER BY cr.created_at DESC`,[u.id,u.role]);
  if(method==='POST'&&p==='/api/credit-requests'){

@@ -1,4 +1,7 @@
 import ProjectInterests from './ProjectInterests.jsx';
+import ProfileAvatar from './ProfileAvatar.jsx';
+import AchievementCards from './AchievementCards.jsx';
+import SearchableChoices from './SearchableChoices.jsx';
 import {teachingGroupLabel} from './teaching-groups.js';
 import React,{useEffect,useState} from 'react';
 import CourseRequirements,{assessmentNames} from './CourseRequirements.jsx';
@@ -29,10 +32,11 @@ export default function ProfilePage({me,offerings,onChanged,call,upload,coursewo
    setBusy(false);
   }
  }
- async function saveBio(e){e.preventDefault();setBusy(true);setError('');setMessage('');try{const f=new FormData(e.currentTarget),file=f.get('resume');let resume=profile.resume_file_id;if(file?.size)resume=(await upload(file,{},true)).id;await call('profile',{name:f.get('name'),bio:f.get('bio'),skills:f.getAll('skills'),resume_file_id:resume},'PATCH');await load();await onChanged();setMessage('Профиль сохранён');}catch(e){setError(e.message);}finally{setBusy(false);}}
- return <><div className="mvp-intro"><span className="eyebrow">ТВОЁ ПРОСТРАНСТВО</span><h2>{profile?.name||me.name}</h2><p>{({teacher:'Преподаватель',coordinator:'Координатор',curator:'Куратор',student:'Студент',headman:'Староста'})[me.role]}</p></div>
+ async function saveBio(e){e.preventDefault();setBusy(true);setError('');setMessage('');try{const f=new FormData(e.currentTarget),file=f.get('resume');let resume=profile.resume_file_id;if(file?.size)resume=(await upload(file,{},true)).id;await call('profile',{name:f.get('name'),bio:f.get('bio'),skills:f.getAll('skills'),custom_skills:f.getAll('custom_skills'),resume_file_id:resume},'PATCH');await load();await onChanged();setMessage('Профиль сохранён');}catch(e){setError(e.message);}finally{setBusy(false);}}
+ return <><div className="mvp-intro"><h2>{profile?.name||me.name}</h2><p>{({teacher:'Преподаватель',coordinator:'Координатор',curator:'Куратор',student:'Студент',headman:'Староста'})[me.role]}</p></div>
   {error&&<p className="error" role="alert">{error}</p>}{message&&<p className="profile-saved" role="status">{message}</p>}
   {profile&&<>
+   <section className="form-panel"><ProfileAvatar name={profile.name||me.name} hasAvatar={profile.has_avatar} onUpdate={async()=>{await load();await onChanged();}}/></section>
    {student && <section className="profile-group-panel">
     <div>
      <h3>Учебная группа</h3>
@@ -56,9 +60,9 @@ export default function ProfilePage({me,offerings,onChanged,call,upload,coursewo
    {joint&&<JointGroups offering={joint} call={call} onClose={()=>setJoint(null)} onSaved={onChanged}/>}
    {addingGroup&&<AddTeachingGroup offering={addingGroup} call={call} onClose={()=>setAddingGroup(null)} onSaved={onChanged}/>}
    {requirements&&<CourseRequirements offering={requirements} api={settingsApi} onClose={()=>setRequirements(null)} onSaved={onChanged}/>}
-   <section className="form-panel"><div className="section-head"><h3>О себе и навыки</h3>{onAsk&&<button className="soft" onClick={()=>onAsk('Помоги написать о себе')}>Составить с помощником</button>}</div><form onSubmit={saveBio}><div className="form-grid"><label>ФИО<input name="name" defaultValue={profile.name||me.name} required maxLength={150}/></label><label>Краткое описание<textarea name="bio" defaultValue={profile.bio}/></label><label>Резюме PDF (доступно владельцу)<input type="file" name="resume" accept=".pdf"/>{profile.resume_file_id&&<a href={'/api/files/'+profile.resume_file_id} target="_blank" rel="noreferrer">Текущее резюме ↗</a>}</label><fieldset className="skill-picker"><legend>Навыки</legend>{profile.skill_options.map(s=><label key={s.id}><input type="checkbox" name="skills" value={s.id} defaultChecked={profile.skills.some(x=>x.id===s.id)}/>{s.name}</label>)}</fieldset></div><button className="primary" disabled={busy}>{busy?'Сохраняем…':'Сохранить профиль'}</button></form></section>
+   <section className="form-panel"><div className="section-head"><h3>О себе и навыки</h3>{onAsk&&<button className="assistant-action" onClick={()=>onAsk('Помоги написать о себе')}>Составить с помощником</button>}</div><form onSubmit={saveBio}><div className="form-grid"><label>ФИО<input name="name" defaultValue={profile.name||me.name} required maxLength={150}/></label><label>Резюме PDF (доступно владельцу)<input type="file" name="resume" accept=".pdf"/>{profile.resume_file_id&&<a href={'/api/files/'+profile.resume_file_id} target="_blank" rel="noreferrer">Текущее резюме ↗</a>}</label><label className="form-span">Краткое описание<textarea name="bio" defaultValue={profile.bio}/></label><SearchableChoices key={profile.skills.map(s=>s.id).sort().join(",")+"-"+profile.skill_options.length} legend="Навыки и технологии" name="skills" options={profile.skill_options} selected={profile.skills.map(s=>s.id)} valueKey="id" labelKey="name" allowCustom/></div><button className="primary" disabled={busy}>{busy?'Сохраняем…':'Сохранить профиль'}</button></form></section>
    <ProjectInterests api={(path,options)=>options?call(path,JSON.parse(options.body),options.method):call(path)}/>
-   {student&&<><h3>Мои достижения</h3><div className="cards">{profile.achievements.map(a=><article key={a.id}><div className="meta">Добавлено пользователем · {{participation:'Участие',prize:'Призовое место',winner:'Победа'}[a.result]}</div><h3>{a.title}</h3><p>{a.contribution}</p>{a.github_url&&<a href={a.github_url} target="_blank" rel="noreferrer">GitHub ↗</a>}</article>)}</div>{!profile.achievements.length&&<p className="empty">Добавьте достижение в разделе «Хакатоны и зачёты».</p>}</>}
+   {student&&<><h3>Мои достижения</h3><AchievementCards items={profile.achievements} call={call} upload={upload} onChanged={async()=>{await load();await onChanged();}}/>{!profile.achievements.length&&<p className="empty">Добавьте достижение в разделе «Хакатоны и зачёты».</p>}</>}
   </>}
  </>;
 }

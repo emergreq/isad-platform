@@ -10,7 +10,7 @@ export function ruleRoute(question,subjects,selected=null,context={}){
  if(!course_id&&/по нему|по этому предмету|по нему же/.test(q)&&allowed.has(Number(context.course_id)))course_id=Number(context.course_id);
  const technicalQuestion=course_id&&/(?:builder|strategy|adapter|singleton|factory|observer|service locator|composition root|dependency injection|prometheus|promql|pytest|classmethod|staticmethod|z-функц|префикс-функц|декартов|ахо.?корасик|суффиксн.*ссылк)/i.test(q)&&!/дедла[йи]н|срок сдач|когда.*(?:экзамен|контрольн|занят)|мои.*(?:долг|оценк)/.test(q);
  let intent=requirementsQuestion(q)?'requirements':technicalQuestion?'materials':/посещаем|пропуск|пропуст|отсутств|опоздан|опоздал|присутств/.test(q)?'attendance':
- /прогресс|что осталось.*(?:закры|зачет)|как закрыть предмет|до закрытия|сколько.*(?:работ|заданий).*остал/.test(q)?'progress':
+ /прогресс|моя цель|достижимость|что осталось.*(?:закры|зачет)|как закрыть предмет|до закрытия|сколько.*(?:работ|заданий).*остал/.test(q)?'progress':
  /расписан|(?:какие|когда|что за|ближайш).*пары|(?:какие|когда|ближайш).*заняти/.test(q)&&!/задан|дедлайн|срок|к какому/.test(q)?'schedule':
  /долг|должник|задолж|кого.*запис|кого.*приглас/.test(q)?'debts':/дедла[йи]н|срок|когда|ближайш.*работ|к какому.*занят/.test(q)?'deadlines':/провер|сначала|приоритет|очеред|что делать.*препод/.test(q)?'priority':/оценк|балл|двойк|не сдал|не сдан|кто.*сдал|результат|экзам|отправил/.test(q)?'results':/объясн|расскажи|методич|презентац|документ|материал|что такое|как работает/.test(q)?'materials':null;
  if(!intent&&explicit&&intents.includes(context.intent))intent=context.intent;
