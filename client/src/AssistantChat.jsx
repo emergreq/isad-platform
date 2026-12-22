@@ -8,7 +8,7 @@ import {writingQuestion,hackathonQuestion,profileDraft,achievementReply,creditRe
 import ChatAnswer from './ChatAnswer.jsx';
 import {studentTool,progressReply,marksReply,scheduleRange,scheduleReply} from './student-tools.js';
 import {requirementsQuestion,requirementsReply} from './course-requirements.js';
-import {portalHelp} from './portal-help.js';
+import {attendanceJournalHelp,portalHelp} from './portal-help.js';
 import React,{useEffect,useRef,useState} from 'react';
 import {answerTeachingQuestion} from './teaching-question.js';
 import {teacherAction,teacherActionReply} from './teacher-chat-actions.js';
@@ -16,7 +16,7 @@ import {studentReply} from './student-reply.js';
 export default function AssistantChat({call,me,offerings=[],onAction,request,onChanged}){
  const staff=['teacher','coordinator'].includes(me.role);
  const [messages,setMessages]=useState([{role:'assistant',text:staff?'Привет! Что проверить, кто сдал работу или у кого остались долги?':'Привет! Помогу посмотреть долги, оценки, сроки и найти учебные материалы.'}]),[question,setQuestion]=useState(''),[course,setCourse]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const suggestions=chatSuggestions(question,staff);
+ const suggestions=chatSuggestions(question,staff,me.role==='headman');
  const [bookings,setBookings]=useState({});
  const log=useRef(null),context=useRef({}), handledRequest=useRef(null);
  const subjects=[...new Map(offerings.map(o=>[String(o.course_id),{id:String(o.course_id),title:o.course||o.title}])).values()];
@@ -24,6 +24,12 @@ export default function AssistantChat({call,me,offerings=[],onAction,request,onC
  async function send(e,prompt){e?.preventDefault();const q=String(prompt??question).trim();if(!q||busy)return;setQuestion('');setError('');setBusy(true);setMessages(ms=>[...ms,{role:'user',text:q}]);
  try{
   const asksRequirements=requirementsQuestion(q);
+  const journalCourse=ruleRoute(q,subjects,course||null,context.current).course_id;
+  const journalHelp=attendanceJournalHelp(q,me.role,journalCourse);
+  if(journalHelp){
+   context.current={intent:'attendance',course_id:journalCourse};
+   setMessages(ms=>[...ms,{role:'assistant',...journalHelp}]);return;
+  }
   if(['student','headman'].includes(me.role)&&studyPlanQuestion(q,context.current)){
    const route=ruleRoute(q,subjects,course||null,context.current);
    const range=studyPlanRange(q);

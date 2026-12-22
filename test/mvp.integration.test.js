@@ -121,6 +121,18 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await db.query('SELECT lesson_no FROM materials WHERE id=$1',[material])).rows[0].lesson_no,1);
    assert.equal((await fetch(base+'files/'+file,{headers:{cookie:cookies.other}})).status,404);assert.equal((await fetch(base+'files/'+file,{headers:{cookie:cookies.student}})).status,200);
    const search=await request('student','assistant/search','POST',{query:'внешний ключ'});assert.equal(search.status,200);assert.equal(search.data.mode,'search');assert.ok(search.data.sources.length);assert.equal(Number(search.data.sources[0].page),1);
+   const savedEvidence=await aiDb.query('SELECT * FROM answer_evidence WHERE conversation_id=$1 ORDER BY citation_no',[search.data.conversation_id]);
+   assert.equal(savedEvidence.rowCount,search.data.sources.length);
+   assert.deepEqual(savedEvidence.rows.map(x=>x.portal_file_id),search.data.sources.map(x=>x.portal_file_id));
+   const snapshot=(await aiDb.query('SELECT s.* FROM source_snapshots s JOIN answer_citations ac ON ac.snapshot_id=s.id WHERE ac.message_id=$1 LIMIT 1',[savedEvidence.rows[0].message_id])).rows[0];
+   await assert.rejects(aiDb.query('UPDATE source_snapshots SET content=$2 WHERE id=$1',[snapshot.id,'changed']),{code:'23514'});
+   await assert.rejects(aiDb.query("INSERT INTO answer_citations(message_id,citation_no,snapshot_id) SELECT id,1,$2 FROM messages WHERE conversation_id=$1 AND role='user'",[search.data.conversation_id,snapshot.id]),{code:'23514'});
+   const before=await aiDb.query('SELECT count(*)::int n FROM messages WHERE conversation_id=$1',[search.data.conversation_id]);
+   await assert.rejects(aiDb.query('CALL save_rag_answer($1,$2,$3,$4,$5,$6,$7::jsonb)',[search.data.conversation_id,'1','Question','Answer','search',1,JSON.stringify([{portal_file_id:file,material_id:material,version:1,page:0,title:'Bad',content:'Bad'}])]),{code:'23514'});
+   assert.equal((await aiDb.query('SELECT count(*)::int n FROM messages WHERE conversation_id=$1',[search.data.conversation_id])).rows[0].n,before.rows[0].n);
+   await aiDb.query('DELETE FROM chunks WHERE document_id=(SELECT id FROM documents WHERE portal_file_id=$1)',[file]);
+   assert.equal((await aiDb.query('SELECT count(*)::int n FROM answer_evidence WHERE conversation_id=$1',[search.data.conversation_id])).rows[0].n,savedEvidence.rowCount);
+   await aiDb.query("INSERT INTO chunks(document_id,page,ordinal,content) SELECT id,1,0,'Внешний ключ обеспечивает ссылочную целостность.' FROM documents WHERE portal_file_id=$1",[file]);
    const ownCourse=await request('student','assistant/search','POST',{query:'внешний ключ',course_id:1});assert.equal(ownCourse.status,200);assert.ok(ownCourse.data.sources.length);
    const differentCourse=await request('student','assistant/search','POST',{query:'внешний ключ',course_id:2});assert.equal(differentCourse.status,200);assert.equal(differentCourse.data.sources.length,0);
    for(const query of ['объясни мне пожалуйста что такое внешний ключ','внешнй клюич','внешн']){

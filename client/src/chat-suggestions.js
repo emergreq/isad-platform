@@ -27,8 +27,9 @@ const teacherSuggestions=[
 ];
 const words=value=>(String(value).toLowerCase().replaceAll('ё','е').match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>w.length>=2);
 const ignored=new Set(['как','мне','меня','мой','мои','какие','какой','хочу','помоги','уже','что','сколько','есть','могу']);
-export function chatSuggestions(question,staff){
- const list=staff?teacherSuggestions:studentSuggestions;
+export function chatSuggestions(question,staff,headman=false){
+ const journalSuggestion=['Как поставить посещаемость?','посещаемость отметка журнал староста поставить проставить присутствие'];
+ const list=staff?[journalSuggestion,...teacherSuggestions]:headman?[journalSuggestion,...studentSuggestions]:studentSuggestions;
  const input=words(question).filter(w=>!ignored.has(w));
  if(!question.trim())return [];
  if(!input.length)return list.slice(0,3).map(([label])=>label);
