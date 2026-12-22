@@ -36,7 +36,7 @@ export async function journalCalendar(req,u){
  }
  const match=path.match(/^\/api\/offerings\/(\d+)\/journal-calendar(\/open)?$/);if(!match)return undefined;
  const oid=number(match[1]);
- if(!['teacher','coordinator'].includes(u.role))throw fail(403,'Журнал по расписанию открывает преподаватель');
+ if(!['teacher','coordinator'].includes(u.role)&&!(u.role==='curator'&&u.can_teach))throw fail(403,'Журнал по расписанию открывает преподаватель');
  if(req.method==='GET'&&!match[2]){
   const o=await offering(u,oid,true),month=url.searchParams.get('month'),range=monthRange(month);
   const {config,slots}=await getSlots(pool,o,month);

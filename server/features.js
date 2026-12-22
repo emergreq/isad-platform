@@ -53,7 +53,7 @@ const admin = (u) => {
     throw error(403, "Действие доступно координатору");
 };
 const staff = (u) => {
-  if (!["teacher", "coordinator"].includes(u.role))
+  if (!["teacher", "coordinator"].includes(u.role) && !(u.role==="curator" && u.can_teach))
     throw error(403, "Действие доступно преподавателю");
 };
 const rows = async (sql, args = [], c = pool) =>
@@ -95,7 +95,7 @@ async function session(u, value, mode = "read", c = pool) {
   if (!s) throw error(404, "Занятие не найдено");
   if (
     u.role === "coordinator" ||
-    (u.role === "teacher" && s.teacher_id === u.id)
+    (["teacher","curator"].includes(u.role) && s.teacher_id === u.id)
   )
     return s;
   if (mode === "write" && u.role !== "headman")
@@ -429,7 +429,7 @@ export async function features(req, res, u) {
     const b = await json(req);
     if (
       !(
-        await rows("SELECT 1 FROM users WHERE id=$1 AND role='teacher' AND disabled_at IS NULL", [
+        await rows("SELECT 1 FROM users WHERE id=$1 AND role IN ('teacher','curator') AND disabled_at IS NULL", [
           id(b.teacher_id),
         ])
       ).length
@@ -446,7 +446,7 @@ export async function features(req, res, u) {
     admin(u);
     const b = await json(req), teacherId = id(b.teacher_id), offeringId = id(m[1]);
     return transaction(async c => {
-      const teacher = (await rows("SELECT id FROM users WHERE id=$1 AND role='teacher' AND disabled_at IS NULL FOR UPDATE", [teacherId], c))[0];
+      const teacher = (await rows("SELECT id FROM users WHERE id=$1 AND role IN ('teacher','curator') AND disabled_at IS NULL FOR UPDATE", [teacherId], c))[0];
       if (!teacher) throw error(400, "Выберите действующего преподавателя");
       const previous = (await rows('SELECT * FROM offerings WHERE id=$1 FOR UPDATE', [offeringId], c))[0];
       if (!previous) throw error(404, "Преподавание не найдено");
@@ -914,7 +914,7 @@ export async function features(req, res, u) {
     });
   }
   if(method==='POST'&&p==='/api/contacts'){
-    if(!['teacher','coordinator','headman'].includes(u.role))throw error(403,'Недостаточно прав');
+    if(!['teacher','coordinator','headman'].includes(u.role)&&!(u.role==='curator'&&u.can_teach))throw error(403,'Недостаточно прав');
     const b=await json(req),source=u.role==='coordinator'&&b.source!=='profile'?'manual':'profile';
     const email=String(b.email||'').trim(),telegram=String(b.telegram||'').trim().replace(/^@/,''),phone=String(b.phone||'').trim();
     if(telegram&&!/^[a-zA-Z0-9_]{5,32}$/.test(telegram))throw error(400,'Проверьте Telegram');
@@ -925,7 +925,7 @@ export async function features(req, res, u) {
     return (await rows('INSERT INTO contacts(name,position,email,telegram,user_id,phone) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[name,position,email,telegram,source==='profile'?u.id:null,phone]))[0];
   }
   if(method==='PATCH'&&(m=match(/^\/api\/contacts\/(\d+)$/))){
-    if(!['coordinator','teacher','headman'].includes(u.role))throw error(403,'Недостаточно прав');const b=await json(req),telegram=String(b.telegram||'').trim().replace(/^@/,''),email=String(b.email||'').trim(),phone=String(b.phone||'').trim();
+    if(!['coordinator','teacher','headman'].includes(u.role)&&!(u.role==='curator'&&u.can_teach))throw error(403,'Недостаточно прав');const b=await json(req),telegram=String(b.telegram||'').trim().replace(/^@/,''),email=String(b.email||'').trim(),phone=String(b.phone||'').trim();
     if(telegram&&!/^[a-zA-Z0-9_]{5,32}$/.test(telegram))throw error(400,'Проверьте Telegram');
     if(email&&(email.length>200||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw error(400,'Проверьте почту');
     if(phone.length>32)throw error(400,'Проверьте телефон');
@@ -993,7 +993,7 @@ export async function features(req, res, u) {
       if (!o) throw error(404, "Преподавание не найдено");
       if (!(
         u.role === "coordinator" ||
-        (u.role === "teacher" && o.teacher_id === u.id)
+        (["teacher","curator"].includes(u.role) && o.teacher_id === u.id)
       )) {
         if (
           u.role !== "headman" ||

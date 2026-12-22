@@ -7,6 +7,7 @@ import {notifyProjectMatches} from './project-interests.js';
 import { mvp } from "./mvp.js";
 import { features, NO_ROUTE } from "./features.js";
 import {curation} from './curation.js';
+import {curatorOverview} from './curator-overview.js';
 import {journalCalendar} from './journal-calendar.js';
 import {applyToProject,projectApplications,updateApplicationProfile} from './project-applications.js';
 import http from "node:http";
@@ -66,7 +67,7 @@ async function user(req) {
     ?.slice(4);
   if (!token) return null;
   const r = await pool.query(
-    `SELECT u.id,u.name,u.email,${effectiveRole} AS role FROM login_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.disabled_at IS NULL`,
+    `SELECT u.id,u.name,u.email,${effectiveRole} AS role, EXISTS(SELECT 1 FROM offerings o WHERE o.teacher_id=u.id) AS can_teach FROM login_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.disabled_at IS NULL`,
     [tokenHash(token)],
   );
   return r.rows[0];
@@ -129,6 +130,8 @@ async function main(req, res) {
   if (assessment !== undefined) return assessment;
   const journal = await journalCalendar(req,u);
   if (journal !== undefined) return journal;
+  const overview = await curatorOverview(req,u);
+  if (overview !== undefined) return overview;
   const curated = await curation(req,u);
   if (curated !== undefined) return curated;
   const extension = await mvp(req, res, u);

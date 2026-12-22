@@ -5,7 +5,7 @@ import {teachingGroupLabel} from './teaching-groups.js';
 export default function TodaySchedule({source,me,offerings=[]}){
  const [group,setGroup]=useState(''),[week,setWeek]=useState(()=>localStorage.getItem('isad.schedule.week')||'upper');
  useEffect(()=>{if(source?.calendar)setWeek(calendarWeek(moscowDay(Date.now()),source.calendar));},[source?.calendar?.anchor_monday,source?.calendar?.anchor_week]);
- const teacher=me.role==='teacher';
+ const teacher=me.role==='teacher'||me.role==='curator'&&me.can_teach;
  const options=teacher?offerings.map(o=>({value:String(o.id),label:teachingGroupLabel(o),course:o.title})):source?.personal?(source.groups||[]).map(g=>({value:g.name,label:g.name})):[...new Set((source?.entries||[]).map(e=>e.group))].map(g=>({value:g,label:g}));
  const selected=options.some(g=>g.value===group)?group:teacher?(options.length===1?options[0].value:''):options[0]?.value||'';
  const selectedLabel=options.find(g=>g.value===selected)?.label||(teacher?'Все группы':'');

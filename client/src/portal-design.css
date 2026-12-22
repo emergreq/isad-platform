@@ -596,3 +596,148 @@ form label:has(> input[type=checkbox]), form label:has(> input[type=radio]) {
 .coordinator-management .admin-member-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .coordinator-management .admin-member-actions button{white-space:nowrap}
 @media(max-width:700px){.coordinator-management .admin-member-list>.admin-member{align-items:flex-start;flex-direction:column;gap:12px}.coordinator-management .admin-member-actions{justify-content:flex-start}.coordinator-tabs{width:100%}}
+/* Secondary actions share the portal's blue button treatment. */
+button.soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 9px 15px;
+  border: 1px solid #c5d7f5;
+  border-radius: 10px;
+  background: #e8efff;
+  color: #0845c9;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+button.soft:hover:not(:disabled) {
+  background: #dbe8ff;
+  border-color: #95b7f3;
+}
+.coordinator-management .admin-section-head .toolbar {
+  gap: 10px;
+}
+.coordinator-management .admin-section-head .toolbar > button {
+  min-height: 46px;
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.coordinator-management .admin-member-actions > button {
+  min-height: 40px;
+  padding: 9px 14px;
+}
+.coordinator-management .admin-member-actions > .admin-end-membership {
+  background: #fff;
+  border-color: #d8dfed;
+  color: #3e5275;
+}
+.coordinator-management .admin-member-actions > .admin-end-membership:hover {
+  background: #fff0f0;
+  border-color: #e6b9bf;
+  color: #a32735;
+}
+@media (max-width: 480px) {
+  .coordinator-management .admin-section-head .toolbar,
+  .coordinator-management .admin-member-actions {
+    width: 100%;
+  }
+  .coordinator-management .admin-section-head .toolbar > button,
+  .coordinator-management .admin-member-actions > button {
+    flex: 1 1 auto;
+  }
+}
+.headman-assignment-toolbar {
+  align-items: flex-end;
+  gap: 12px;
+}
+.headman-assignment-toolbar > label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+}
+.headman-assignment-toolbar > label > select,
+.headman-assignment-toolbar > button {
+  min-height: 48px;
+  margin: 0;
+}
+.headman-assignment-toolbar > button {
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.curator-overview { margin-top: 28px; }
+.curator-overview > .performance-tabs { width: fit-content; max-width: 100%; flex-wrap: wrap; margin-bottom: 16px; }
+.curator-filters { display: flex; flex-wrap: wrap; gap: 16px; padding: 18px; border: 1px solid #d5e2f6; border-radius: 15px; background: white; margin-bottom: 16px; }
+.curator-filters > label { flex: 1 1 160px; margin: 0; }
+.curator-roster > .curator-student { display: block; padding: 0; }
+.curator-student-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; text-align: left; background: white; color: #16345f; }
+.curator-student-toggle:hover { background: #f2f6ff; }
+.curator-student-toggle > span:first-child, .curator-records > div > span:first-child { display: grid; gap: 4px; }
+.curator-student-toggle small, .curator-records small { color: #526a8d; }
+.curator-records { padding: 0 20px 12px; }
+.curator-records > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid #e3ebf7; }
+@media(max-width:600px) {
+  .curator-student-toggle, .curator-records > div { align-items: flex-start; flex-direction: column; }
+}
+
+.curator-records > .curator-attendance-total { background: #e8efff; border: 0; border-radius: 9px; padding: 13px 14px; margin-top: 8px; color: #0845c9; }
+
+.curator-roster.list {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.curator-roster.list > .curator-student {
+  overflow: hidden;
+  border: 1px solid #d4dfee;
+  border-radius: 14px;
+  background: #fff;
+}
+.curator-roster .curator-student-toggle {
+  color: #101828;
+  padding: 17px 20px;
+  font-size: 14px;
+}
+.curator-roster .curator-student-toggle > span:first-child > strong,
+.curator-roster .curator-records strong {
+  color: #101828;
+  font-weight: 700;
+}
+.curator-roster .curator-student-toggle > span:first-child > strong {
+  font-size: 16px;
+}
+.curator-roster .curator-student-toggle > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #101828;
+  font-weight: 600;
+}
+.curator-roster .curator-student-toggle small,
+.curator-roster .curator-records small {
+  color: #46566d;
+  font-size: 12px;
+}
+.curator-roster .curator-student-toggle[aria-expanded=true] {
+  background: #f2f6fc;
+  border-bottom: 1px solid #dae4f1;
+}
+.curator-roster .curator-records > div {
+  padding: 14px 0;
+}
+.curator-roster .curator-records > .curator-attendance-total {
+  padding: 13px 14px;
+  background: #e5edff;
+}
+.curator-roster .curator-attendance-total strong {
+  color: #0845c9;
+  font-size: 16px;
+}

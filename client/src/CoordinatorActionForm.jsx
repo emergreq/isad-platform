@@ -16,7 +16,7 @@ export default function CoordinatorActionForm({draft,directory={},offerings=[],m
  const today=moscowDay(Date.now());
  const members=activeMemberships(directory,today);
  const people=users.filter(u=>['student','headman'].includes(u.role));
- const teachers=users.filter(u=>u.role==='teacher'),curators=users.filter(u=>u.role==='curator');
+ const teachers=users.filter(u=>['teacher','curator'].includes(u.role)),curators=users.filter(u=>u.role==='curator');
  const groupOptions=groups.map(g=>option(g.id,g.name));
  const personOptions=people.map(u=>option(u.id,u.name));
  const teacherOptions=teachers.map(u=>option(u.id,u.name));

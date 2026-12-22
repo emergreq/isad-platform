@@ -10,7 +10,7 @@ const dateLabel=value=>new Date(value+'T12:00:00+03:00').toLocaleDateString('ru-
 const timeLabel=value=>new Date(value).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'});
 
 export default function AttendanceJournal({me,sessions,offerings,api,onChanged}){
- const staff=['teacher','coordinator'].includes(me.role);
+ const staff=['teacher','coordinator'].includes(me.role)||me.role==='curator'&&me.can_teach;
  const owned=offerings.filter(o=>!staff||me.role==='coordinator'||o.teacher_id===me.id);
  const [off,setOff]=useState(''),[selected,setSelected]=useState(''),[roster,setRoster]=useState(null),[query,setQuery]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[creating,setCreating]=useState(false),[correction,setCorrection]=useState(null),[from,setFrom]=useState(today().slice(0,8)+'01'),[to,setTo]=useState(today());
  const [day,setDay]=useState(today),[month,setMonth]=useState(()=>today().slice(0,7)),[group,setGroup]=useState('');

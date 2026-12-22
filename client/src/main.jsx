@@ -26,6 +26,7 @@ import CourseworkPanel, {CourseworkForm} from "./CourseworkPanel.jsx";
 
 import CourseRequirements,{assessmentNames} from "./CourseRequirements.jsx";
 import TeacherManagement from "./TeacherManagement.jsx";
+import CuratorOverview from "./CuratorOverview.jsx";
 import CurationPage from "./CurationPage.jsx";
 import ProjectApplicationDialog from './ProjectApplicationDialog.jsx';
 import {teachingGroupLabel} from './teaching-groups.js';
@@ -336,7 +337,7 @@ function App() {
       fields,
       onSubmit: typeof path === "function" ? path : (v) => mutate(path, v, method),
     });
-  const staff = ["teacher", "coordinator"].includes(me?.role),
+  const staff = ["teacher", "coordinator"].includes(me?.role) || (me?.role==="curator"&&me.can_teach),
     coordinator = me?.role === "coordinator";
   const offerings = (data.offerings || []).filter(
       (o) => coordinator || o.teacher_id === me?.id,
@@ -442,7 +443,7 @@ function App() {
 
         <nav aria-label="Разделы портала">
           {[
-            ...menu.filter(([id])=>me.role!=='curator'||['home','contacts','profile'].includes(id)),
+            ...menu.filter(([id])=>me.role!=='curator'||me.can_teach||['home','sessions','contacts','profile','projects','hackathons','assistant'].includes(id)),
             ...(me.role==='curator' ? [["curation", "Мои группы", "◫"]] : []),
             ...(coordinator ? [["admin", "Управление", "⚙"]] : []),
           ].map(([id, name]) => (
@@ -551,7 +552,7 @@ function App() {
               source={data.schedule}
               offerings={offerings}
               coordinator={coordinator}
-              teacher={me.role==='teacher'}
+              teacher={me.role==='teacher'||me.role==='curator'&&me.can_teach}
               mutate={mutate}
             />
             {staff&&<details className="schedule-management"><summary>Редактировать занятия</summary>
@@ -702,7 +703,7 @@ function App() {
         )}
         {page === "contacts" && (
           <>
-            {["teacher","coordinator","headman"].includes(me.role) && (
+            {(["teacher","coordinator","headman"].includes(me.role)||me.role==="curator"&&me.can_teach) && (
               <div className="section-head" style={{justifyContent:"flex-end"}}>
                 <button aria-label="Добавить контакт" title="Добавить контакт" className="primary contact-add" onClick={() => edit("Добавить контакт",[
                   {...field("name","ФИО"),placeholder:me.name||"",required:false},
@@ -902,7 +903,7 @@ function App() {
             </section>}
           </>
         )}
-        {page === "curation" && me.role === 'curator' && <CurationPage data={data.curation} mutate={mutate}/>}
+        {page === "curation" && me.role === 'curator' && <><CurationPage data={data.curation} mutate={mutate}/><CuratorOverview key={routeKey} groups={data.curation?.groups||[]} call={assistantCall} onAsk={askAssistant}/></>}
         {page === "admin" && coordinator && (
           <Admin
             directory={data.directory}
@@ -1028,7 +1029,7 @@ function HeadmanAssignments({ directory, groups, edit, mutate }) {
   return (
     <section>
       <h2>Старосты по группам</h2>
-      <div className="toolbar">
+      <div className="toolbar headman-assignment-toolbar">
         <label>
           Учебная группа
           <select value={group ? String(group.value) : ""} onChange={(e) => setSelected(e.target.value)}>
@@ -1083,7 +1084,7 @@ function Admin({directory={},offerings=[],edit,mutate,curation,routeKey,openActi
    <div className="admin-filters"><label>Учебная группа<select value={group} onChange={e=>setGroup(e.target.value)}><option value="">Все группы</option>{groups.map(g=><option key={g.value} value={g.value}>{g.label}</option>)}</select></label><label>Поиск<input placeholder="ФИО студента" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="performance-tabs"><button aria-pressed={!history} onClick={()=>setHistory(false)}>Текущие</button><button aria-pressed={history} onClick={()=>setHistory(true)}>История и будущие</button></div></div>
    <div className="list admin-member-list">{visibleMembers.length?visibleMembers.map(m=><div className="admin-member" key={memberKey(m)}><div className="admin-member-info"><b>{studentName(m.user_id)}</b><span>{groupName(m.group_id)} · с {m.starts_on.slice(0,10).split('-').reverse().join('.')} {m.ends_on?'по '+m.ends_on.slice(0,10).split('-').reverse().join('.'):m.starts_on.slice(0,10)>today?'· запланировано':'· действует'}</span></div><div className="admin-member-actions">
    {!history&&groups.length>1&&<button className="soft" onClick={()=>open('transferStudent',{membership:m})}>Перевести</button>}
-   {!history&&<button className="soft" onClick={()=>open('endMembership',{membership:m})}>Завершить период</button>}
+   {!history&&<button className="soft admin-end-membership" onClick={()=>open('endMembership',{membership:m})}>Завершить период</button>}
    </div></div>):<Empty/>}</div>
   </>}
   {tab==='teachers'&&<TeacherManagement directory={directory} offerings={offerings} mutate={mutate}/>}

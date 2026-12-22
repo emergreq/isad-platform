@@ -1,3 +1,4 @@
+import {curatorQuestion,curatorReply} from './curator-assistant.js';
 import {studyPlanQuestion,studyPlanRange,studyPlanReply} from './study-plan.js';
 import {debtMeetingQuestion,debtMeetingReply} from './debt-meeting-assistant.js';
 import {ruleRoute} from '../../server/assistant-intent.js';
@@ -17,9 +18,9 @@ import {answerTeachingQuestion} from './teaching-question.js';
 import {teacherAction,teacherActionReply} from './teacher-chat-actions.js';
 import {studentReply} from './student-reply.js';
 export default function AssistantChat({call,me,offerings=[],onAction,request,onChanged}){
- const staff=['teacher','coordinator'].includes(me.role);
- const [messages,setMessages]=useState([{role:'assistant',text:me.role==='coordinator'?'Помогу управлять группами, преподавателями, пользователями и учебными процессами.':staff?'Привет! Что проверить, кто сдал работу или у кого остались долги?':'Привет! Помогу посмотреть долги, оценки, сроки и найти учебные материалы.'}]),[question,setQuestion]=useState(''),[course,setCourse]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const suggestions=chatSuggestions(question,staff,me.role==='headman',me.role==='coordinator');
+ const staff=['teacher','coordinator'].includes(me.role)||me.role==='curator'&&me.can_teach;
+ const [messages,setMessages]=useState([{role:'assistant',text:me.role==='curator'?'Помогу посмотреть посещаемость, успеваемость, задолженности и заявки студентов твоих групп.':me.role==='coordinator'?'Помогу управлять группами, преподавателями, пользователями и учебными процессами.':staff?'Привет! Что проверить, кто сдал работу или у кого остались долги?':'Привет! Помогу посмотреть долги, оценки, сроки и найти учебные материалы.'}]),[question,setQuestion]=useState(''),[course,setCourse]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const suggestions=chatSuggestions(question,staff,me.role==='headman',me.role==='coordinator',me.role==='curator');
  const [bookings,setBookings]=useState({});
  const log=useRef(null),context=useRef({}), handledRequest=useRef(null);
  const subjects=[...new Map(offerings.map(o=>[String(o.course_id),{id:String(o.course_id),title:o.course||o.title}])).values()];
@@ -27,6 +28,11 @@ export default function AssistantChat({call,me,offerings=[],onAction,request,onC
  async function send(e,prompt){e?.preventDefault();const q=String(prompt??question).trim();if(!q||busy)return;setQuestion('');setError('');setBusy(true);setMessages(ms=>[...ms,{role:'user',text:q}]);
  try{
   const asksRequirements=requirementsQuestion(q);
+  if(me.role==='curator'&&!/зач[её]т|хакатон|заявк|проекты|как работает|что такое|объясни/.test(q.toLowerCase())){
+   const view=curatorQuestion(q);
+   if(view&&(!me.can_teach||/групп|куратор|успеваем|посещаем|пропуск|задолж/.test(q.toLowerCase()))){const reply=curatorReply(q,await call('curation/overview'),view);setMessages(ms=>[...ms,{role:'assistant',...reply}]);return;}
+   if(/старост/.test(q.toLowerCase())){setMessages(ms=>[...ms,{role:'assistant',text:'Открой нужную группу и нажми «Выбрать старосту».',cards:[{title:'Мои группы',href:'#curation',label:'Перейти'}]}]);return;}
+  }
   const adminHelp=coordinatorReply(q,me.role);
   if(adminHelp){context.current={intent:'coordinator'};setMessages(ms=>[...ms,{role:'assistant',...adminHelp}]);return;}
   if(projectHistoryQuestion(q)){
@@ -38,15 +44,15 @@ export default function AssistantChat({call,me,offerings=[],onAction,request,onC
    const reply=hackathonHistoryReply(await call('hackathons'),moscowToday(Date.now()));
    setMessages(ms=>[...ms,{role:'assistant',...reply}]);return;
   }
-  if(creditHistoryQuestion(q,context.current)){
+  if(creditHistoryQuestion(q,context.current)||me.role==='curator'&&/заяв[ко]/i.test(q)&&/зач[её]т|хакатон/i.test(q)&&(!me.can_teach||!/какие.*подход|рассмотр.*заявк|оценить.*заявк/i.test(q))){
    const route=ruleRoute(q,subjects,course||null,context.current);
    const courseId=route.course_id||(context.current.intent==='credit-history'?context.current.course_id:null);
    context.current={intent:'credit-history',course_id:courseId};
-   const reply=creditHistoryReply(await call('credit-requests'),offerings,q,courseId);
+   const reply=creditHistoryReply(await call('credit-requests'),offerings,q,me.role==='curator'?null:courseId);
    setMessages(ms=>[...ms,{role:'assistant',...reply}]);return;
   }
   const journalCourse=ruleRoute(q,subjects,course||null,context.current).course_id;
-  const journalHelp=attendanceJournalHelp(q,me.role,journalCourse);
+  const journalHelp=attendanceJournalHelp(q,me.role==='curator'&&me.can_teach?'teacher':me.role,journalCourse);
   if(journalHelp){
    context.current={intent:'attendance',course_id:journalCourse};
    setMessages(ms=>[...ms,{role:'assistant',...journalHelp}]);return;
@@ -93,7 +99,7 @@ export default function AssistantChat({call,me,offerings=[],onAction,request,onC
   }
   if(!asksRequirements&&hackathonQuestion(q)){
    context.current={intent:'hackathon'};
-   const result=staff?creditReviewReply(await call('credit-requests'),offerings):achievementReply(await call('profile'),offerings,q);
+   const result=staff?creditReviewReply((await call('credit-requests')).filter(r=>me.role!=='curator'||offerings.some(o=>o.teacher_id===me.id&&o.id===r.offering_id)),offerings):me.role==='curator'?creditHistoryReply(await call('credit-requests'),offerings,q):achievementReply(await call('profile'),offerings,q);
    setMessages(ms=>[...ms,{role:'assistant',...result}]);return;
   }
   if(!asksRequirements&&attendanceQuestion(q)){
@@ -103,7 +109,7 @@ export default function AssistantChat({call,me,offerings=[],onAction,request,onC
    setMessages(ms=>[...ms,{role:'assistant',...result}]);return;
   }
   const quickAction=staff?teacherAction(q):null;
-  const help=!quickAction&&!asksRequirements?portalHelp(q,me.role):null;
+  const help=!quickAction&&!asksRequirements?portalHelp(q,me.role==='curator'&&me.can_teach?'teacher':me.role):null;
   if(help){setMessages(ms=>[...ms,{role:'assistant',...help}]);return;}
   const tool=studentTool(q);
   const route=await call('assistant/route',{query:q,course_id:course||null,context:context.current});context.current={intent:route.intent,course_id:route.course_id};

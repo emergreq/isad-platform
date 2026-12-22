@@ -16,7 +16,7 @@ import {teacherAttendanceSummary} from './teacher-attendance-route.js';
 import {scheduleCalendarConfig} from './journal-calendar.js';
 import {fail,number,text,day,instant,webUrl,json,readAccess,offering,notify} from './mvp-utils.js';
 const rows=async(sql,args=[],c=pool)=>(await c.query(sql,args)).rows;
-const staff=u=>{if(!['teacher','coordinator'].includes(u.role))throw fail(403,'Доступно преподавателю');};
+const staff=u=>{if(!['teacher','coordinator'].includes(u.role)&&!(u.role==='curator'&&u.can_teach))throw fail(403,'Доступно преподавателю');};
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const str=v=>typeof v==='string'?v:null;
 const int=v=>Number.isSafeInteger(Number(v))&&v!==null&&v!==''?Number(v):null;
@@ -52,12 +52,12 @@ export async function mvp(req,res,u){
  if(method==='POST'&&p==='/api/profile/subgroup')return setProfileSubgroup(req,u);
  if(method==='GET'&&p==='/api/schedule'){
   const latest = await activeSchedule();
-  const personal=['student','headman','curator'].includes(u.role);
+  const personal=['student','headman'].includes(u.role)||u.role==='curator'&&!u.can_teach;
   const groups=u.role==='curator'?await rows('SELECT g.id,g.name FROM groups g JOIN group_curators gc ON gc.group_id=g.id WHERE gc.curator_id=$1 ORDER BY g.name',[u.id]):personal?await rows("SELECT g.id,g.name FROM groups g JOIN memberships m ON m.group_id=g.id WHERE m.user_id=$1 AND m.starts_on<=(now() AT TIME ZONE 'Europe/Moscow')::date AND (m.ends_on IS NULL OR m.ends_on>=(now() AT TIME ZONE 'Europe/Moscow')::date) ORDER BY m.starts_on DESC,g.id",[u.id]):[];
   const profile=(await rows('SELECT subgroup FROM user_profiles WHERE user_id=$1',[u.id]))[0];
   const owned=personal?[]:await rows("SELECT o.id,c.title course,g.name group_name,offering_group_names(o.id) group_names FROM offerings o JOIN courses c ON c.id=o.course_id JOIN groups g ON offering_has_group(o.id,g.id) WHERE $2='coordinator' OR o.teacher_id=$1",[u.id,u.role]);
   const joints=await rows('SELECT o.id,c.title course,g.name primary_group,offering_group_names(o.id) group_names FROM offerings o JOIN courses c ON c.id=o.course_id JOIN groups g ON g.id=o.group_id WHERE cardinality(offering_group_names(o.id))>1 ORDER BY o.id');
-  const entries=projectJointSchedule(latest?.entries||[],joints),visible=personal?entries.filter(x=>groups.some(g=>g.name===x.group)):u.role==='teacher'?entries.filter(x=>owned.some(o=>o.group_name===x.group)):entries;
+  const entries=projectJointSchedule(latest?.entries||[],joints),visible=personal?entries.filter(x=>groups.some(g=>g.name===x.group)):['teacher','curator'].includes(u.role)?entries.filter(x=>owned.some(o=>o.group_name===x.group)):entries;
   const links=await rows(`SELECT ml.*,c.title course,g.name group_name,offering_group_names(o.id) group_names FROM meeting_links ml JOIN offerings o ON o.id=ml.offering_id JOIN courses c ON c.id=o.course_id JOIN groups g ON offering_has_group(o.id,g.id) WHERE ${readAccess}`,[u.id,u.role]);
   const dayOfWeek=new Date(today()+'T12:00:00Z').getUTCDay()||7;
   const weekFrom=new Date(Date.parse(today()+'T12:00:00Z')-(dayOfWeek-1)*86400000).toISOString().slice(0,10);
@@ -154,7 +154,7 @@ export async function mvp(req,res,u){
    return (await rows('UPDATE achievements SET hackathon_id=$3,title=$4,github_url=$5,contribution=$6,certificate_file_id=$7,result=$8 WHERE id=$1 AND owner_id=$2 RETURNING *',[achievementId,u.id,hackathon,text(b.title??a.title,200),b.github_url===undefined||b.github_url===a.github_url?a.github_url:repositoryLink(b.github_url),text(b.contribution??a.contribution),certificate,result],c))[0];
   });
  }
- if(method==='GET'&&p==='/api/credit-requests')return rows(`SELECT cr.*,u.name student,c.title course,g.name group_name,offering_group_names(o.id) group_names,h.title hackathon FROM credit_requests cr JOIN users u ON u.id=cr.student_id JOIN offerings o ON o.id=cr.offering_id JOIN courses c ON c.id=o.course_id JOIN groups g ON g.id=o.group_id JOIN hackathons h ON h.id=cr.hackathon_id WHERE cr.student_id=$1 OR (o.teacher_id=$1 AND $2='teacher') OR $2='coordinator' ORDER BY cr.created_at DESC`,[u.id,u.role]);
+ if(method==='GET'&&p==='/api/credit-requests')return rows(`SELECT cr.*,u.name student,c.title course,g.name group_name,offering_group_names(o.id) group_names,h.title hackathon FROM credit_requests cr JOIN users u ON u.id=cr.student_id JOIN offerings o ON o.id=cr.offering_id JOIN courses c ON c.id=o.course_id JOIN groups g ON g.id=o.group_id JOIN hackathons h ON h.id=cr.hackathon_id WHERE cr.student_id=$1 OR (o.teacher_id=$1 AND $2 IN ('teacher','curator')) OR $2='coordinator' OR ($2='curator' AND curator_has_student($1,cr.student_id,cr.offering_id)) ORDER BY cr.created_at DESC`,[u.id,u.role]);
  if(method==='POST'&&p==='/api/credit-requests'){
   const b=await json(req);
   // роль, доступ к предмету, достижение, снимок и уведомление преподавателю — в create_credit_request (db/016)
