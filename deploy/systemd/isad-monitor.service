@@ -1,0 +1,8 @@
+[Unit]
+Description=ISAD Platform health monitoring
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/isad-monitor
+TimeoutStartSec=30
