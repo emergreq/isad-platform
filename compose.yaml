@@ -1,5 +1,12 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
+    logging: *default-logging
     restart: unless-stopped
     image: postgres:16-alpine
     environment:
@@ -14,6 +21,23 @@ services:
       timeout: 3s
       retries: 20
   app:
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          Promise.all([
+          fetch('http://127.0.0.1:5173/'),
+          fetch('http://127.0.0.1:3000/api/me')
+          ]).then(([a,b]) =>
+          process.exit(a.status === 200 && b.status === 401 ? 0 : 1)
+          ).catch(() => process.exit(1))
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    logging: *default-logging
     restart: unless-stopped
     build: .
     image: isad-platform-app
@@ -34,6 +58,21 @@ services:
       - .:/app
       - /app/node_modules
   assistant:
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3001/internal/search',
+          {method:'POST',body:'{}'})
+          .then(r => process.exit(r.status === 403 ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    logging: *default-logging
     image: isad-platform-app
     restart: unless-stopped
     env_file:
