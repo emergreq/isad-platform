@@ -20,7 +20,7 @@ services:
         required: false
     environment:
       DATABASE_URL: postgres://isad:isad@db:5432/isad
-      APP_ORIGIN: http://localhost:5173
+      APP_ORIGIN: "${APP_ORIGIN:-http://localhost:5173}"
       ASSISTANT_DATABASE_URL: postgres://isad_assistant:${ASSISTANT_DB_PASSWORD:?Run scripts/init-local-secrets.js first}@db:5432/isad_assistant
       ASSISTANT_SHARED_SECRET: ${ASSISTANT_SHARED_SECRET:?Run scripts/init-local-secrets.js first}
       ASSISTANT_URL: http://assistant:3001
