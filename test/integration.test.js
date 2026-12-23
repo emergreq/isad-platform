@@ -686,14 +686,36 @@ test(
         assert.equal(membership.length,1);assert.equal(membership[0].starts_on,'2025-01-01');assert.equal(membership[0].ends_on,null);
       });
     } finally {
-      if (child) {
-        child.kill("SIGTERM");
-        await new Promise((resolve) => child.once("exit", resolve));
+      try {
+        if (child && child.exitCode === null &&
+            child.signalCode === null) {
+          const exited = new Promise(resolve =>
+            child.once("exit", resolve)
+          );
+          child.kill("SIGTERM");
+          await exited;
+        }
+
+        await db.end();
+
+        for (let attempt = 0; ; attempt++) {
+          try {
+            await admin.query(`DROP DATABASE ${name}`);
+            break;
+          } catch (error) {
+            if (error.code !== "55006" || attempt >= 4) {
+              throw error;
+            }
+
+            await new Promise(resolve =>
+              setTimeout(resolve, 500)
+            );
+          }
+        }
+      } finally {
+        await admin.end();
+        await rm(files, { recursive: true, force: true });
       }
-      await db.end();
-      await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
-      await admin.end();
-      await rm(files,{recursive:true,force:true});
     }
   },
 );
