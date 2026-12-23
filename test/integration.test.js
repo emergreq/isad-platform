@@ -686,19 +686,6 @@ test(
         assert.equal(membership.length,1);assert.equal(membership[0].starts_on,'2025-01-01');assert.equal(membership[0].ends_on,null);
       });
     } finally {
-      if (child) {
-        child.kill("SIGTERM");
-        await new Promise((resolve) => child.once("exit", resolve));
-      }
-      await db.end();
-      await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
-      await admin.end();
-      await rm(files,{recursive:true,force:true});
-    }
-  },
-);
-
-    } finally {
       try {
         if (child && child.exitCode === null &&
             child.signalCode === null) {
@@ -730,3 +717,5 @@ test(
         await rm(files, { recursive: true, force: true });
       }
     }
+  },
+);
