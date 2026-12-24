@@ -23,5 +23,23 @@ test('RAG foundation preserves versions, citations and subject boundaries in a d
   await assert.rejects(db.query('DELETE FROM rag.document_versions WHERE id=1'),e=>e.code==='23514');
   await assert.rejects(db.query('UPDATE rag.materials SET offering_id=2 WHERE id=1'),e=>e.code==='23514');
   assert.equal((await db.query("SELECT count(*)::int n FROM information_schema.tables WHERE table_schema='rag'")).rows[0].n,14);
- }finally{await db.end();await admin.query('DROP DATABASE '+name+' WITH (FORCE)');await admin.end();}
+ } finally {
+  try {
+   await db.end();
+
+   for (let attempt = 0; ; attempt++) {
+    try {
+     await admin.query('DROP DATABASE '+name);
+     break;
+    } catch (error) {
+     if (error.code !== '55006' || attempt >= 4) {
+      throw error;
+     }
+     await new Promise(resolve => setTimeout(resolve, 500));
+    }
+   }
+  } finally {
+   await admin.end();
+  }
+ }
 });
