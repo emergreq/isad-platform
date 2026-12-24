@@ -1,3 +1,4 @@
+import {createHmac,randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -23,7 +24,15 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
   for(const [name,role] of [['student','student'],['teacher','teacher'],['other','student'],['coordinator','coordinator'],['teacher2','teacher']])await db.query('INSERT INTO users(name,email,role,password_hash) VALUES($1,$2,$3,$4)',[name,name+'@test.local',role,hash]);
   await db.query("INSERT INTO groups(name) VALUES('A'),('B');INSERT INTO memberships(user_id,group_id,starts_on) VALUES(1,1,'2020-01-01'),(3,2,'2020-01-01');INSERT INTO courses(title) VALUES('Базы данных'),('Другой предмет');INSERT INTO offerings(course_id,teacher_id,group_id,semester) VALUES(1,2,1,'test'),(2,5,2,'test');");
   const env={ASSISTANT_DATABASE_URL:aiUrl.href,ASSISTANT_SHARED_SECRET:'isolated-mvp-test-secret-123456789',MODEL_API_KEY:'',FILES_DIR:files};
-  await start('assistant/server.js',env,'Assistant service ready');
+  await start('assistant/server.js',{
+  ...env,
+  LLM_PROVIDER:'openai_compatible',
+  LLM_API_KEY:'test-only',
+  LLM_MODEL:'test-qwen',
+  LLM_BASE_URL:'https://example.invalid/v1',
+  EMBEDDINGS_ENABLED:'false',
+  NODE_OPTIONS:'--import=./test/fixtures/fail-cloud-model.mjs'
+ },'Assistant service ready');
   await start('server/index.js',{...env,DATABASE_URL:portalUrl.href,PORT:'3298',ASSISTANT_URL:'http://127.0.0.1:3001'},'API listening');
   const base='http://127.0.0.1:3298/api/';const cookies={};
   for(const role of ['student','teacher','other','coordinator','teacher2']){const r=await fetch(base+'login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:role+'@test.local',password:'integration-pass'})});assert.equal(r.status,200);cookies[role]=r.headers.get('set-cookie').split(';')[0];}
@@ -121,6 +130,32 @@ test('MVP workflows use isolated portal and assistant databases',{skip:process.e
    assert.equal((await db.query('SELECT lesson_no FROM materials WHERE id=$1',[material])).rows[0].lesson_no,1);
    assert.equal((await fetch(base+'files/'+file,{headers:{cookie:cookies.other}})).status,404);assert.equal((await fetch(base+'files/'+file,{headers:{cookie:cookies.student}})).status,200);
    const search=await request('student','assistant/search','POST',{query:'внешний ключ'});assert.equal(search.status,200);assert.equal(search.data.mode,'search');assert.ok(search.data.sources.length);assert.equal(Number(search.data.sources[0].page),1);
+   const payload=JSON.stringify({
+    query:'внешний ключ',
+    allowed_files:[file],
+    owner_id:'1',
+    explain:true,
+    nonce:randomUUID(),
+    timestamp:Date.now()
+   });
+   const signature=createHmac(
+    'sha256',env.ASSISTANT_SHARED_SECRET
+   ).update('/internal/search'+String.fromCharCode(10)+payload).digest('hex');
+
+   const fallback=await fetch(
+    'http://127.0.0.1:3001/internal/search',{
+     method:'POST',
+     headers:{'x-signature':signature},
+     body:payload
+    }
+   );
+
+   assert.equal(fallback.status,200);
+   const fallbackData=await fallback.json();
+   assert.equal(fallbackData.mode,'search');
+   assert.ok(fallbackData.sources.length);
+   assert.match(fallbackData.answer,/недоступно/);
+
    const savedEvidence=await aiDb.query('SELECT * FROM answer_evidence WHERE conversation_id=$1 ORDER BY citation_no',[search.data.conversation_id]);
    assert.equal(savedEvidence.rowCount,search.data.sources.length);
    assert.deepEqual(savedEvidence.rows.map(x=>x.portal_file_id),search.data.sources.map(x=>x.portal_file_id));
