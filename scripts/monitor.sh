@@ -1,5 +1,5 @@
 #!/bin/bash
-set -eu
+set -euo pipefail
 
 failed=0
 
@@ -49,6 +49,29 @@ if [ "$memory" -lt 15 ]; then
     failed=1
 else
     echo "level=INFO check=memory available=${memory}%"
+fi
+
+
+backup_root="${ISAD_BACKUP_ROOT:-/var/backups/isad}"
+
+if latest=$(find "$backup_root" \
+    -mindepth 2 -maxdepth 2 \
+    -type f -name COMPLETE \
+    -path "$backup_root/20??????-??????/COMPLETE" \
+    -printf '%T@\n' | sort -nr | sed -n '1p') &&
+    [ -n "$latest" ]; then
+
+    age_seconds=$(($(date +%s) - ${latest%%.*}))
+
+    if [ "$age_seconds" -gt 108000 ] || [ "$age_seconds" -lt 0 ]; then
+        echo "level=ERROR check=backup status=FAIL age_seconds=$age_seconds"
+        failed=1
+    else
+        echo "level=INFO check=backup status=OK age_seconds=$age_seconds"
+    fi
+else
+    echo "level=ERROR check=backup status=FAIL value=missing"
+    failed=1
 fi
 
 exit "$failed"
